@@ -624,6 +624,10 @@ label.field.rc-vowel { flex-direction: row; align-items: center; gap: 8px; margi
   nav.modes button { flex-direction: column; gap: 3px; padding: 8px 4px 9px; font-size: 12px; border-bottom: 0; border-top: 3px solid transparent; }
   nav.modes button[aria-selected="true"] { border-top-color: var(--accent); color: var(--accent); }
   nav.modes svg { width: 20px; height: 20px; }
+  /* the shared theme.css blurs the header; a blur would make the header, not the screen, hold this fixed bar */
+  header.top { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
+  /* Hacker mode (shared theme.css) spells tabs in spaced capitals; keep six of them fitting the bar */
+  html:root[data-look="hacker"] nav.modes button { font-size: 10px; letter-spacing: 0; }
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
   header.top .wrap { padding-bottom: 10px; }
   .topbar .icon-btn span { display: none; }
