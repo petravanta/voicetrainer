@@ -1,6 +1,6 @@
 # Contributing
 
-The easiest way to help is to add practice content: reading texts, practice words, breath exercises, control exercises, whisper exercises, or feelings for the Embody exercise. They're plain JSON files in [`data/`](data/), and you don't need to know any JavaScript.
+The easiest way to help is to add practice content: reading texts, practice words, breath exercises, control exercises, whisper exercises, tongue twisters, or feelings for the Embody exercise. They're plain JSON files in [`data/`](data/), and you don't need to know any JavaScript.
 
 ## Add an entry
 
@@ -57,6 +57,16 @@ Feelings are dealt at random in the Embody exercise. `family` is a rough group (
 
 ```json
 {"id": "fe-cosy", "name": "cosy", "family": "calm", "scene": "Thick socks, a hot drink, rain outside."}
+```
+
+### A tongue twister
+
+Count the syllables of one saying by hand (`syllables`; the pace is worked out from it), and list only the stressed vowels the words really have (`vowels`, keys in [`twisters.schema.json`](data/schema/twisters.schema.json)). Set `hiss` when it has plenty of s and sh. Traditional twisters only, nothing under copyright.
+
+```json
+{"id": "tw-she-sees", "cue": "She sees cheese", "title": "She sees cheese", "level": 1, "focus": "s-sh",
+ "say": ["She sees cheese."], "syllables": 3, "reps": 4, "vowels": ["i"], "hiss": true,
+ "tip": "Three short words with three different hisses around one bright \"ee\"."}
 ```
 
 ## Data or code?
