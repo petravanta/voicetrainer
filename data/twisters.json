@@ -1,0 +1,253 @@
+[
+  {
+    "id": "tw-lips",
+    "cue": "Lips, teeth, tip",
+    "title": "Lips, teeth, the tip of the tongue",
+    "level": 1,
+    "focus": "lips",
+    "say": [
+      "Lips, teeth, the tip of the tongue."
+    ],
+    "syllables": 7,
+    "reps": 3,
+    "vowels": [
+      "I",
+      "i",
+      "V"
+    ],
+    "tip": "A classic articulation warm-up: crisp p, t and th at the front of the mouth pull the sound forward with them."
+  },
+  {
+    "id": "tw-red-leather",
+    "cue": "Red leather",
+    "title": "Red leather, yellow leather",
+    "level": 1,
+    "focus": "r-l",
+    "say": [
+      "Red leather, yellow leather."
+    ],
+    "syllables": 7,
+    "reps": 3,
+    "vowels": [
+      "E"
+    ],
+    "tip": "Switching between r and l keeps the tongue busy. Let the lips stay relaxed on the r, rather than rounding and darkening it."
+  },
+  {
+    "id": "tw-she-sees",
+    "cue": "She sees cheese",
+    "title": "She sees cheese",
+    "level": 1,
+    "focus": "s-sh",
+    "say": [
+      "She sees cheese."
+    ],
+    "syllables": 3,
+    "reps": 4,
+    "vowels": [
+      "i"
+    ],
+    "hiss": true,
+    "tip": "Three short words with three different hisses (sh, s, ch) around one bright \"ee\". Keep the \"ee\" smiling."
+  },
+  {
+    "id": "tw-new-york",
+    "cue": "Unique New York",
+    "title": "Unique New York",
+    "level": 1,
+    "focus": "vowels",
+    "say": [
+      "Unique New York, you know you need unique New York."
+    ],
+    "syllables": 12,
+    "reps": 2,
+    "vowels": [
+      "i",
+      "u",
+      "o"
+    ],
+    "tip": "All lips and rounded vowels. Round the lips only as much as the vowel needs: \"oo\" and \"oh\" are where resonance usually slips darker."
+  },
+  {
+    "id": "tw-seashells",
+    "cue": "She sells seashells",
+    "title": "She sells seashells by the seashore",
+    "level": 2,
+    "focus": "s-sh",
+    "say": [
+      "She sells seashells by the seashore."
+    ],
+    "syllables": 9,
+    "reps": 2,
+    "vowels": [
+      "E",
+      "i"
+    ],
+    "hiss": true,
+    "tip": "The famous s and sh swap. Keep the two hisses clearly apart: \"s\" thin and high with the tongue tip near the teeth, \"sh\" with the tongue a touch back."
+  },
+  {
+    "id": "tw-peter-piper",
+    "cue": "Peter Piper",
+    "title": "Peter Piper picked a peck of pickled peppers",
+    "level": 2,
+    "focus": "lips",
+    "say": [
+      "Peter Piper picked a peck of pickled peppers."
+    ],
+    "syllables": 12,
+    "reps": 2,
+    "vowels": [
+      "i",
+      "I",
+      "E"
+    ],
+    "tip": "Light, quick p's at the lips. Pop them softly: hard bursts push air, not resonance."
+  },
+  {
+    "id": "tw-red-lorry",
+    "cue": "Red lorry",
+    "title": "Red lorry, yellow lorry",
+    "level": 2,
+    "focus": "r-l",
+    "say": [
+      "Red lorry, yellow lorry."
+    ],
+    "syllables": 7,
+    "reps": 3,
+    "vowels": [
+      "E"
+    ],
+    "tip": "Harder than red leather because r and l sit right next to each other. Speed it up only once every r and l is still clear."
+  },
+  {
+    "id": "tw-mice",
+    "cue": "Mumbling mice",
+    "title": "Many mumbling mice make merry music",
+    "level": 2,
+    "focus": "vowels",
+    "say": [
+      "Many mumbling mice are making merry music in the moonlight."
+    ],
+    "syllables": 16,
+    "reps": 1,
+    "vowels": [
+      "E",
+      "V",
+      "e",
+      "u"
+    ],
+    "tip": "Every m is a little hum on the lips. Feel the buzz there, and let each vowel open out of it without dropping back into the throat."
+  },
+  {
+    "id": "tw-rubber",
+    "cue": "Rubber baby buggy",
+    "title": "Rubber baby buggy bumpers",
+    "level": 2,
+    "focus": "vowels",
+    "say": [
+      "Rubber baby buggy bumpers."
+    ],
+    "syllables": 8,
+    "reps": 3,
+    "vowels": [
+      "V",
+      "e"
+    ],
+    "tip": "Lots of \"uh\", the vowel that most easily sinks into the throat. Keep it light and forward, like the little dog."
+  },
+  {
+    "id": "tw-sally",
+    "cue": "Sally sees the sun",
+    "title": "Sally sees the sun shine on the shiny sea",
+    "level": 2,
+    "focus": "s-sh",
+    "say": [
+      "Sally sees the sun shine on the shiny sea."
+    ],
+    "syllables": 11,
+    "reps": 2,
+    "vowels": [
+      "ae",
+      "i",
+      "V"
+    ],
+    "hiss": true,
+    "tip": "s and sh in turn with open vowels in between. Let \"Sally\" and \"sun\" stay bright rather than heavy."
+  },
+  {
+    "id": "tw-wristwatch",
+    "cue": "Irish wristwatch",
+    "title": "Irish wristwatch, Swiss wristwatch",
+    "level": 3,
+    "focus": "s-sh",
+    "say": [
+      "Irish wristwatch, Swiss wristwatch."
+    ],
+    "syllables": 7,
+    "reps": 3,
+    "vowels": [
+      "I",
+      "a"
+    ],
+    "hiss": true,
+    "tip": "r, s, sh and tch all crowd together. Slow is fine: a clean slow take beats a mushy fast one."
+  },
+  {
+    "id": "tw-sheik",
+    "cue": "Sixth sick sheik",
+    "title": "The sixth sick sheik's sixth sheep's sick",
+    "level": 3,
+    "focus": "s-sh",
+    "say": [
+      "The sixth sick sheik's sixth sheep's sick."
+    ],
+    "syllables": 7,
+    "reps": 2,
+    "vowels": [
+      "I",
+      "i"
+    ],
+    "hiss": true,
+    "tip": "Said to be one of the hardest in English. Keep the short \"ih\" vowels bright and let the hisses do the work."
+  },
+  {
+    "id": "tw-betty",
+    "cue": "Betty Botter",
+    "title": "Betty Botter bought some butter",
+    "level": 3,
+    "focus": "vowels",
+    "say": [
+      "Betty Botter bought some butter,",
+      "but she said the butter's bitter."
+    ],
+    "syllables": 16,
+    "reps": 1,
+    "vowels": [
+      "E",
+      "a",
+      "V",
+      "I"
+    ],
+    "tip": "Front and back vowels in turn behind quick t's. The back ones (\"Botter\", \"bought\", \"butter\") are where resonance drops; hold the space."
+  },
+  {
+    "id": "tw-weather",
+    "cue": "Whether the weather",
+    "title": "Whether the weather is warm",
+    "level": 3,
+    "focus": "breath",
+    "say": [
+      "Whether the weather is warm, whether the weather is hot,",
+      "we have to put up with the weather, whether we like it or not."
+    ],
+    "syllables": 30,
+    "reps": 1,
+    "vowels": [
+      "E",
+      "a",
+      "U"
+    ],
+    "tip": "A long one: try it on one breath. Resonance and pitch tend to sink as the air runs out, so watch the second line."
+  }
+]

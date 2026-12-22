@@ -77,10 +77,14 @@
   DRILLS.resonance = [...DRILLS.reso, ...fromList(DRILLS.control, ['c-slide']), ...DRILLS.whisper];
   DRILLS.control = DRILLS.control.filter(x => !DRILLS.resonance.includes(x));
   DRILLS.expression = [...DRILLS.prosody, ...DRILLS.embody];
+  // Tongue twisters (data/twisters.json) have a tab of their own. Underneath they are resonance exercises (type
+  // 'reso', kind 'twister'): the same vowel matching as a chain, plus pace and, for hissy ones, the hisses.
+  const TW_FOCUS = { 's-sh': 's and sh', 'r-l': 'r and l', lips: 'lips and teeth', vowels: 'vowels', breath: 'one breath' };
+  DRILLS.twisters = DATA.twisters.map(x => ({ ...x, type: 'reso', kind: 'twister', sub: `level ${x.level} · ${TW_FOCUS[x.focus]}`, steps: (fem) => twSteps(x, fem) }));
   delete DRILLS.reso; delete DRILLS.whisper; delete DRILLS.prosody; delete DRILLS.embody;
   const TAB_GROUPS = [
     { label: 'Sounds', tabs: ['vowels', 'sibilants', 'words'] },
-    { label: 'Skills', tabs: ['resonance', 'control', 'breath', 'expression'] },
+    { label: 'Skills', tabs: ['resonance', 'control', 'breath', 'expression', 'twisters'] },
   ];
   const TABS = TAB_GROUPS.flatMap(g => g.tabs);
   // one line under the tabs on what the tab trains, with the longer story behind an info badge
@@ -91,6 +95,7 @@
     resonance: ['Move your resonance on purpose, and hold it while other things change.', 'These train the size of the whole tract rather than one sound: big dog and little dog, dark and bright on one note; chains that hold resonance while the vowels change; the dark-to-bright slide; and whispering, which takes pitch out of the picture altogether.'],
     control: ['Move one part at a time and see which reading follows it.', 'Jaw, tongue, lips and larynx each move a different formant. These build trust that the meter tracks what you do, and show you where each knob is. Pitch on its own should leave resonance alone.'],
     breath: ['Airflow: from breathy to clear to pressed. The gauge here is breathiness.', 'A light, clear tone carries resonance best. Most are free practice with the breathiness gauge; the dog panting is a warm-up for feeling the larynx move.'],
+    twisters: ['Tongue twisters: keep your resonance while the mouth is busy, slow, then steady, then fast.', 'Clear, quick articulation tends to drag resonance back to habit: the tongue and lips are busy, so the space behind them slips. Each take reads your pace (syllables a second), the resonance score of the twister\'s main vowels and, for the hissy ones, how bright the s and sh are. Start slow and only speed up once the resonance holds. Levels: 1 warm-up, 2 classic, 3 hard.'],
     expression: ['Melody and feeling: intonation patterns, and one sound said many ways.', 'Pitch patterns are checked on each phrase around your own middle pitch, so they work at any voice pitch. The embodied game is not scored.'],
   };
   const ALL_DRILLS = [...DRILLS.vowels, ...DRILLS.sibilants, ...DRILLS.words];
@@ -1130,8 +1135,9 @@
     if (dd && dd.def.type === 'whisper' && dd.demoWh) dd.demoWh.push({ F: fr.whisperF || null, voiced: fr.kind === 'voiced', n: frameCount });
     if (d && d.def.type === 'sibex' && d.sxFr) { d.sxFr.push({ cog: fr.kind === 'fricative' ? fr.cog : null, voiced: fr.kind === 'voiced' }); if (d.sxFr.length > 7200) d.sxFr.shift(); }
     if (dd && dd.def.type === 'sibex' && dd.demoSx) dd.demoSx.push({ cog: fr.kind === 'fricative' ? fr.cog : null, voiced: fr.kind === 'voiced' });
-    if (d && d.def.type === 'reso' && d.rsFr) { d.rsFr.push(D.resoFrame(d.def, fr)); if (d.rsFr.length > 7200) d.rsFr.shift(); }
-    if (dd && dd.def.type === 'reso' && dd.demoRs) dd.demoRs.push(D.resoFrame(dd.def, fr));
+    const rsOf = (def) => (def.kind === 'twister' ? D.twFrame(def, fr) : D.resoFrame(def, fr));
+    if (d && d.def.type === 'reso' && d.rsFr) { d.rsFr.push(rsOf(d.def)); if (d.rsFr.length > 7200) d.rsFr.shift(); }
+    if (dd && dd.def.type === 'reso' && dd.demoRs) dd.demoRs.push(rsOf(dd.def));
     if ((d || dd) && (d || dd).def.type === 'embody') {
       const e = d ? d.emb : dd.demoEmb;
       if (e) { e.push({ n: frameCount, v: fr.kind === 'voiced', f0: fr.kind === 'voiced' ? fr.f0 : 0, res: frAny }); if (e.length > 900) e.shift(); }
@@ -1266,7 +1272,7 @@
   const RETAKE_QUIET_MS = 500;
   const takeSound = (def, fr) => def.type === 'whisper' ? !!fr.whisperF || fr.kind === 'voiced'
     : def.type === 'sibex' ? fr.kind === 'fricative' || (def.kind === 'pairs' && fr.kind === 'voiced')
-    : def.type === 'sib' ? fr.kind === 'fricative' : def.type === 'word' ? fr.kind === 'voiced' || fr.kind === 'fricative' : fr.kind === 'voiced';
+    : def.type === 'sib' ? fr.kind === 'fricative' : def.type === 'word' || def.kind === 'twister' ? fr.kind === 'voiced' || fr.kind === 'fricative' : fr.kind === 'voiced';
   function watchRetake(d, fr, now) {
     if (d.demoOn) return;
     if (!takeSound(d.def, fr)) { if (d.quietAt == null) d.quietAt = now; return; }
@@ -2246,7 +2252,7 @@
     }));
     // grade after the panel has painted
     setTimeout(() => items.forEach((it, i) => {
-      const key = `${def.id}|${state.goal}|${it.ck || i}`;
+      const key = `${def.id}|${state.goal}|${def.kind === 'twister' ? Tw.pace + '|' : ''}${it.ck || i}`; // a twister's demos follow the pace picked
       let g = proofCache.get(key);
       if (!g) { g = it.grade(analyzeSamples(it.make(PROOF_FS), PROOF_FS)); proofCache.set(key, g); }
       const row = $('proof-' + i); if (!row || !host.contains(row)) return;
@@ -2910,12 +2916,13 @@
   // Big dog, little dog: dark and bright holds of one vowel in pairs on one note (D.dogCheck). Chains: vowels one
   // after another, held, in words or in phrases, each scored on its own (D.chainCheck). Both read frames through
   // D.resoFrame, live and in Check the checker alike, and keep their score on the resonance scale.
-  const RS_DEMO = (def) => def.kind === 'dog' ? 'big, little, big, little on one note' : def.held ? 'the chain on one breath' : 'the chain, read aloud';
-  const resoExample = (fs, def, o = {}) => Synth.resoExample(fs, def, state.goal, D.VOWELS, { vowelsOf: (w) => D.wordVowelSeq(w, PRON), ...o });
+  const RS_DEMO = (def) => def.kind === 'twister' ? `the twister ${def.reps} times, ${Tw.pace} (about ${D.TW_PACE[Tw.pace].aim} syllables a second)` : def.kind === 'dog' ? 'big, little, big, little on one note' : def.held ? 'the chain on one breath' : 'the chain, read aloud';
+  const resoExample = (fs, def, o = {}) => Synth.resoExample(fs, def, state.goal, D.VOWELS, { vowelsOf: (w) => D.wordVowelSeq(w, PRON), ...(def.kind === 'twister' ? { sylRate: D.TW_PACE[Tw.pace].aim } : {}), ...o });
   const vowelCue = (k) => D.VOWEL_BY_KEY[k].cue.split(' ')[0];
   // what to change on a vowel that sits off the goal band (dir as sxDir: 1 = needs brighter, -1 = needs darker)
   const RS_TIP = { 1: 'lighter and more forward: larynx up, a little less lip rounding', '-1': 'fuller: open the throat and let the larynx settle' };
   function renderResoPanel(d) {
+    if (d.def.kind === 'twister') return renderTwisterPanel(d);
     const p = $('drill-panel'), def = d.def, fem = state.goal === 'fem', dog = def.kind === 'dog';
     const rows = dog ? sxGauge('rs-now', 'Now', '') + sxGauge('rs-big', 'Big dog', 'darker') + sxGauge('rs-little', 'Little dog', 'brighter')
       : def.vowels.map(k => sxGauge('rs-v-' + k, vowelCue(k), `as in ${D.VOWEL_BY_KEY[k].word}`)).join('');
@@ -2966,6 +2973,7 @@
   }
   function updateReso(d, force) {
     if (!force && frameCount % 6) return;
+    if (d.def.kind === 'twister') return updateTwister(d);
     const def = d.def, cue = $('rs-cue'); if (!cue) return;
     const demo = !!d.demoOn, fr = (demo ? d.demoRs : d.rsFr) || [], fem = state.goal === 'fem', goal = state.goal;
     const who = demo ? `Demo voice, ${demoLabel}: ` : '';
@@ -3032,7 +3040,7 @@
     d.rsFinish = ready; // worked out afresh on every update, so a take that keeps going is scored on all of it
     if (ready) { takeReady(d, () => d.rsFinish && d.rsFinish()); const m = $('drill-msg'); if (m) m.textContent = TAKE_READY_MSG; }
   }
-  function finishReso(d, score, text) {
+  function finishReso(d, score, text, label) {
     const def = d.def, ok = Number.isFinite(score);
     d.result = { id: def.id, score: ok ? score : null, at: Date.now() };
     tvyFreeze(TvY.drill);
@@ -3040,11 +3048,12 @@
     $('drill-msg').append(againNote());
     if (!ok) return;
     state.lastScores[def.id] = score;
-    session.drills.push({ id: def.id, label: def.cue, score, at: d.result.at, kind: 'sound' });
+    session.drills.push({ id: def.id, label: label || def.cue, score, at: d.result.at, kind: 'sound' });
     renderDrillGrid(); renderSession();
     recordPractice(session.drills[session.drills.length - 1]);
   }
   function gradeReso(def, frames) {
+    if (def.kind === 'twister') return gradeTwister(def, frames);
     const fr = frames.map(f => D.resoFrame(def, f));
     if (def.kind === 'dog') {
       const r = D.dogCheck(fr, state.goal);
@@ -3058,6 +3067,7 @@
     return { ok: !off.length, big: Math.round(r.score), text: off.length ? `outside the band: ${off.join(', ')}` : 'every vowel in the band' };
   }
   function resoProofItems(def) {
+    if (def.kind === 'twister') return twisterProofItems(def);
     const fem = state.goal === 'fem', grade = (fr) => gradeReso(def, fr), mk = (o) => (fs) => {
       const x = resoExample(fs, def, o);
       return def.kind === 'chain' && !def.held ? Synth.concat([x, x]) : x; // words and phrases said twice, as you would
@@ -3072,6 +3082,153 @@
       { label: `Typical ${fem ? 'feminine' : 'masculine'} all the way`, make: mk({}), grade },
       def.held ? { label: `"${back.map(vowelCue).join('" and "')}" slip ${fem ? 'darker' : 'brighter'}`, make: mk({ resOf: (k) => (back.includes(k) ? 1 - t : t) }), grade }
         : { label: `Typical ${fem ? 'masculine' : 'feminine'}`, make: mk({ res: 1 - t }), grade },
+    ];
+  }
+
+  // ---------------- tongue twisters (data/twisters.json) ----------------
+  // Said def.reps times in a row at a pace you pick (slow, steady, fast; kept on this device). A take reads the
+  // pace, the resonance score of the twister's main vowels (each on its own, as a chain's) and, for hissy ones, the
+  // /s/ and /ʃ/ brightness (D.twisterCheck). The score kept is the resonance score; the label says the pace, and
+  // within a visit the result compares it with your take at a slower pace, so you see whether speed costs resonance.
+  const TW_PACES = ['slow', 'steady', 'fast'];
+  const TW_RATE_MAX = 7; // syllables a second at the right end of the pace row
+  const Tw = {
+    KEY: 'voicetrainer.twpace',
+    pace: (() => { try { const p = localStorage.getItem('voicetrainer.twpace'); return D.TW_PACE[p] ? p : 'slow'; } catch (e) { return 'slow'; } })(),
+    set(p) { this.pace = p; try { localStorage.setItem(this.KEY, p); } catch (e) {} },
+    best: {}, // id -> { pace: latest score this visit }
+  };
+  const twSay = (def) => def.say.join(' ');
+  function twSteps(def, fem) {
+    return [
+      `Read it through once out loud, slowly, until every sound is clear.`,
+      `Then say it ${def.reps > 1 ? `${def.reps} times in a row without stopping` : 'in one go'}, at the pace picked above, and pause: that is one take.`,
+      fem ? 'Keep the sound light and forward, as in your goal voice: the mouth moves fast, the space behind it stays small.'
+        : 'Keep the sound full and settled, as in your goal voice: the mouth moves fast, the throat stays open.',
+      'Clear first, fast second. Move up a pace only once the resonance holds at this one.',
+    ];
+  }
+  const twPaceWord = (rate) => { const p = D.twPaceOf(rate); return p === 'slow' ? 'slow' : p === 'steady' ? 'steady' : 'fast'; };
+  function twPaceGauge() {
+    const P = D.TW_PACE[Tw.pace], lo = P.lo / TW_RATE_MAX * 100, hi = Math.min(P.hi, TW_RATE_MAX) / TW_RATE_MAX * 100;
+    return `<div class="gauge sx-g tw-pace-g" id="tw-rate"><span class="g-label">Pace <small>syllables a second</small></span>
+      <span class="g-track"><span class="g-band" style="left:${lo}%;width:${hi - lo}%"></span><span class="sx-dots"></span><span class="g-mark" hidden></span></span>
+      <span class="g-need"></span></div>`;
+  }
+  function twPaintRate(rate) {
+    const el = $('tw-rate'); if (!el) return;
+    const mark = el.querySelector('.g-mark'), need = el.querySelector('.g-need'), P = D.TW_PACE[Tw.pace];
+    if (!Number.isFinite(rate)) { mark.hidden = true; need.textContent = ''; return; }
+    const dir = rate < P.lo ? 1 : rate >= P.hi ? -1 : 0;
+    mark.hidden = false; mark.style.left = clamp(rate / TW_RATE_MAX * 100, 0, 100) + '%'; mark.classList.toggle('ok', !dir);
+    need.textContent = `${rate.toFixed(1)} ${dir ? (dir > 0 ? '→' : '←') : '✓'}`;
+    need.className = 'g-need ' + (dir ? 'off' : 'ok');
+  }
+  // the first word of the twister with this vowel, to name the row ("ee · sees")
+  const twWordFor = (def, k) => def.say.join(' ').split(/\s+/).map(w => w.replace(/[^A-Za-z']/g, '')).find(w => (D.wordVowelSeq(w, PRON) || []).includes(k));
+  function renderTwisterPanel(d) {
+    const p = $('drill-panel'), def = d.def, fem = state.goal === 'fem';
+    const vrows = def.vowels.map(k => { const w = twWordFor(def, k); return sxGauge('tw-v-' + k, vowelCue(k), w ? `as in ${w.toLowerCase()}` : `as in ${D.VOWEL_BY_KEY[k].word}`); }).join('');
+    const hrows = def.hiss ? sxGauge('tw-s', '/s/', 'sss') + sxGauge('tw-sh', '/ʃ/', 'shh') : '';
+    p.innerHTML = `
+      <p class="eyebrow"><span>Tongue twister</span><span>${def.sub}</span></p>
+      <p class="drill-title"></p>
+      <p class="drill-help"></p>
+      <div class="tw-say"><ul class="sx-say rs-say"></ul><span class="tw-reps">× ${def.reps}</span></div>
+      <div class="tw-paces" role="group" aria-label="Pace">${TW_PACES.map(k => `<button type="button" class="btn tw-pace" data-pace="${k}" aria-pressed="${k === Tw.pace}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
+      <p class="muted small tw-pace-note" id="tw-pace-note"></p>
+      <ol class="breath-steps"></ol>
+      <div class="btn-row"><button type="button" class="btn" id="ex-play">Play example</button></div>
+      <div class="coach" aria-live="polite">
+        <p class="eyebrow"><span>Your twister</span><span id="rs-num" class="trend"></span></p>
+        <p class="coach-cue" id="rs-cue"></p>
+        <div class="gauges">${twPaceGauge()}${vrows}${hrows}</div>
+        <p class="coach-why" id="rs-why"></p>
+      </div>
+      <div class="progress" aria-hidden="true"><div id="drill-prog"></div></div>
+      <p class="drill-msg" id="drill-msg"></p>
+      <div id="drill-actions"></div>
+      <div class="proof" id="proof" hidden></div>`;
+    p.querySelector('.drill-title').textContent = def.title;
+    shortWithInfo(p.querySelector('.drill-help'), `${def.tip} Fast tongue and lips tend to pull resonance back to habit, so this trains holding it while the mouth is busy.`, 'More about this twister');
+    const ol = p.querySelector('.breath-steps');
+    for (const t of def.steps(fem)) { const li = document.createElement('li'); li.textContent = t; ol.appendChild(li); }
+    const say = p.querySelector('.rs-say');
+    for (const t of def.say) { const li = document.createElement('li'); li.textContent = t; say.appendChild(li); }
+    const P = D.TW_PACE[Tw.pace];
+    $('tw-pace-note').textContent = Tw.pace === 'slow' ? `Slow: about ${P.aim} syllables a second (under ${P.hi}). Every sound clear.`
+      : Tw.pace === 'steady' ? `Steady: about ${P.aim} syllables a second (${P.lo}-${P.hi}), an everyday speaking pace.` : `Fast: ${P.lo} syllables a second or more. Only as fast as it stays clear.`;
+    p.querySelectorAll('.tw-pace').forEach(b => b.addEventListener('click', () => { if (b.dataset.pace === Tw.pace) return; if (exSrc) stopExample(); Tw.set(b.dataset.pace); selectDrill(def, true); }));
+    const w = $('rs-why');
+    w.textContent = `Pace: your syllables a second over the take; the shaded part is the pace picked. Then one row per main vowel${def.hiss ? ' and per hiss' : ''} on the resonance score; the shaded band is your goal.`;
+    w.append(infoBadge('About this score', `Pace is the twister's syllables (${def.syllables} a time) times the times you said it, over the time from your first sound to your last, pauses included. The app counts syllables it hears only to tell whether you stopped short of ${def.reps} sayings, so it can be off by a saying when syllables run together. Each steady moment of voice is matched to one of the twister's main vowels (${def.vowels.map(vowelCue).join(', ')}) and scored against that vowel's typical values; the Resonance score is the middle of the vowels heard (at least half of them are needed). ${def.hiss ? 'Every hiss is sorted into /s/ or /ʃ/ by where it sits and scored on the same scale. ' : ''}Consonants and small linking words are left out. A take counts as clean when the pace matches and the Resonance score is in your goal band.`));
+    $('ex-play').addEventListener('click', () => (exSrc ? stopExample() : playExample(def, 'play')));
+    d.rsFr = []; d.demoRs = [];
+    renderProof($('proof'), def);
+    $('drill-msg').textContent = '';
+    updateTwister(d);
+  }
+  function updateTwister(d) {
+    const def = d.def, cue = $('rs-cue'); if (!cue) return;
+    const demo = !!d.demoOn, fr = (demo ? d.demoRs : d.rsFr) || [], P = D.TW_PACE[Tw.pace];
+    const r = D.twisterCheck(fr, def), fem = state.goal === 'fem';
+    twPaintRate(r.rate);
+    r.per.forEach(v => sxPaint($('tw-v-' + v.key), v.res, v.recent.slice(-12)));
+    if (def.hiss) { sxPaint($('tw-s'), r.s); sxPaint($('tw-sh'), r.sh); }
+    const live = fr.slice(-20).some(f => f && f.s);
+    const offs = r.per.filter(v => Number.isFinite(v.res) && sxDir(v.res));
+    const worst = offs.sort((a, b) => Math.abs(b.res - (fem ? target()[0] : target()[1])) - Math.abs(a.res - (fem ? target()[0] : target()[1])))[0];
+    let text = '', ok = false;
+    if (!state.running && !demo && !fr.length) text = 'Start the microphone to begin.';
+    else if (!r.dur) text = `Say it ${def.reps > 1 ? `${def.reps} times in a row` : 'once through'}, ${Tw.pace}.`;
+    else if (Number.isFinite(r.rate) && r.rate >= P.hi) text = `${r.rate.toFixed(1)} syllables a second: quicker than ${Tw.pace}. Ease off.`;
+    else if (Number.isFinite(r.rate) && r.rate < P.lo && r.dur > 2) text = `${r.rate.toFixed(1)} syllables a second: pick it up a little for ${Tw.pace}.`;
+    else if (worst) text = `"${vowelCue(worst.key)}" sits at ${Math.round(worst.res)}, outside the band: make it ${RS_TIP[sxDir(worst.res)]}.`;
+    else if (r.done) { text = live ? 'Good pace, resonance in your band. Keep going.' : 'Pace and resonance on target.'; ok = true; }
+    else text = 'Keep going: listening for the vowels.';
+    cue.textContent = (demo ? `Demo voice, ${demoLabel}: ` : '') + text;
+    cue.classList.toggle('ok', ok);
+    $('rs-num').textContent = (demo ? 'demo voice · ' : '') + (Number.isFinite(r.rate) ? `${r.rate.toFixed(1)} syllables/s` : '');
+    if (demo || d.result) return;
+    const bar = $('drill-prog'); if (bar) bar.style.width = clamp(r.dur / (def.syllables * def.reps / P.aim) * 100, 0, 100) + '%';
+    const enough = r.done >= r.need && Number.isFinite(r.rate) && r.nuc >= 0.7 * def.syllables;
+    d.rsFinish = enough ? () => finishTwister(d) : null;
+    if (enough) { takeReady(d, () => d.rsFinish && d.rsFinish()); const m = $('drill-msg'); if (m) m.textContent = TAKE_READY_MSG; }
+  }
+  function finishTwister(d) {
+    const def = d.def, q = D.twisterCheck(d.rsFr, def), sc = Math.round(q.score), P = D.TW_PACE[Tw.pace];
+    const paceOk = q.pace === Tw.pace, on = sxDir(sc) === 0, fem = state.goal === 'fem';
+    const said = q.reps < def.reps ? ` (heard about ${Math.max(1, Math.round(q.reps))} of ${def.reps} sayings)` : '';
+    let text = `Done: ${q.rate.toFixed(1)} syllables a second, ${paceOk ? `on a ${Tw.pace} pace` : `${twPaceWord(q.rate)} rather than ${Tw.pace}`}${said}. `
+      + `Resonance score ${sc} (${q.per.filter(v => Number.isFinite(v.res)).map(v => `${vowelCue(v.key)} ${Math.round(v.res)}`).join(', ')}; goal ${target().join('-')}). `;
+    if (def.hiss && (Number.isFinite(q.s) || Number.isFinite(q.sh))) text += `Hisses: ${[Number.isFinite(q.s) ? `/s/ ${Math.round(q.s)}` : '', Number.isFinite(q.sh) ? `/ʃ/ ${Math.round(q.sh)}` : ''].filter(Boolean).join(', ')}. `;
+    const mine = Tw.best[def.id] || (Tw.best[def.id] = {}), slower = TW_PACES.slice(0, TW_PACES.indexOf(Tw.pace)).reverse().find(k => Number.isFinite(mine[k]));
+    if (paceOk && slower) {
+      const diff = sc - mine[slower];
+      text += diff <= -5 ? `At ${slower} it was ${mine[slower]}: the resonance slipped ${-diff} points as you sped up. Speed up only as far as it holds. `
+        : `At ${slower} it was ${mine[slower]}: it held as you sped up. `;
+    }
+    if (paceOk) mine[Tw.pace] = sc;
+    const off = q.per.filter(v => Number.isFinite(v.res) && sxDir(v.res)).sort((a, b) => Math.abs(b.res - sc) - Math.abs(a.res - sc))[0];
+    const next = TW_PACES[TW_PACES.indexOf(Tw.pace) + 1];
+    text += !paceOk ? (q.rate >= P.hi ? `A little quick for ${Tw.pace}: take it easier, every sound clear.` : `Pick it up a little: ${Tw.pace} is about ${P.aim} syllables a second.`)
+      : !on ? `"${vowelCue((off || q.per.find(v => Number.isFinite(v.res))).key)}" is the one to work on: make it ${RS_TIP[sxDir(off ? off.res : sc)]}. Stay ${Tw.pace} until it holds.`
+      : next ? `Clean: pace and resonance both on target. Try it ${next}.` : `Clean at full speed${fem ? ', and still bright' : ', and still full'}. Try a harder one.`;
+    finishReso(d, sc, text, `${def.cue} (${Tw.pace})`);
+  }
+  function gradeTwister(def, frames) {
+    const q = D.twisterCheck(frames.map(f => D.twFrame(def, f)), def);
+    if (!Number.isFinite(q.score)) return { ok: false, big: '✗', text: `${q.done} of ${def.vowels.length} vowels heard` };
+    const sc = Math.round(q.score), on = sxDir(sc) === 0, paceOk = q.pace === Tw.pace;
+    return { ok: on && paceOk, big: sc, text: `${q.rate.toFixed(1)}/s, ${paceOk ? Tw.pace : `${q.pace}, not ${Tw.pace}`} · ${on ? 'resonance in the band' : 'resonance outside the band'}` };
+  }
+  function twisterProofItems(def) {
+    const fem = state.goal === 'fem', grade = (fr) => gradeTwister(def, fr), other = Tw.pace === 'fast' ? 'slow' : 'fast';
+    const mk = (o) => (fs) => resoExample(fs, def, o);
+    return [
+      { label: `Typical ${fem ? 'feminine' : 'masculine'}, ${Tw.pace}`, make: mk({}), grade },
+      { label: `Typical ${fem ? 'masculine' : 'feminine'}, ${Tw.pace}`, make: mk({ res: fem ? 0 : 1 }), grade },
+      { label: `Typical ${fem ? 'feminine' : 'masculine'}, but ${other}`, make: mk({ sylRate: D.TW_PACE[other].aim }), grade },
     ];
   }
 

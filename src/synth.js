@@ -671,6 +671,17 @@
       return concat([lead, x, lead]);
     }
     const parts = [lead];
+    if (def.kind === 'twister') { // the twister said def.reps times (o.reps) in a row at o.rate or o.sylRate, a short breath between
+      // o.sylRate (syllables a second) sets the rate from the length of one saying at rate 1: every part scales with it
+      const words = def.say.join(' ').replace(/[–—]/g, ' ').split(/\s+/).filter(Boolean);
+      const say = (rate) => readText(fs, words, VOWELS, { pitch: f0, res: t * 100, bright: fem ? 65 : 40, rate, vowelsOf: o.vowelsOf });
+      let rate = o.rate || 1, r = say(rate);
+      if (o.sylRate) { rate = o.sylRate * (r.ends[r.ends.length - 1] - r.starts[0] + 0.18) / def.syllables; r = say(rate); }
+      const one = r.x.subarray(Math.round(r.starts[0] * fs), Math.round(r.ends[r.ends.length - 1] * fs));
+      for (let i = 0; i < (o.reps || def.reps); i++) parts.push(one, silence(fs, 0.18 / rate));
+      parts.push(lead);
+      return concat(parts);
+    }
     for (const line of def.say) parts.push(readText(fs, line.replace(/[–—]/g, ' ').split(/\s+/).filter(Boolean), VOWELS, { pitch: f0, res: t * 100, bright: fem ? 65 : 40, rate: 0.85, vowelsOf: o.vowelsOf }).x, silence(fs, 0.35));
     return concat(parts);
   }

@@ -1022,9 +1022,9 @@
     return sibBursts(frames, { gap: 8, min: RUNG_MIN }).map(b => ({ a: b.a, b: b.b, cog: b.cog, n: b.n, score: sibScore(b.cog, sib) }));
   }
   // pairs: every hiss, sorted into /s/ or /ʃ/ by where it sits, each scored as what it is.
-  function pairsCheck(frames) {
+  function pairsCheck(frames, min = 5) {
     const out = { s: [], sh: [] };
-    for (const b of sibBursts(frames, { gap: 3, min: 5 })) out[b.sib].push({ cog: b.cog, score: sibScore(b.cog, b.sib) });
+    for (const b of sibBursts(frames, { gap: 3, min })) out[b.sib].push({ cog: b.cog, score: sibScore(b.cog, b.sib) });
     return out;
   }
 
@@ -1103,13 +1103,76 @@
   // comes round). score: the median of the vowels' own scores, so one vowel can't carry the rest; lo and hi
   // are the darkest and brightest vowel, and their gap is how evenly the chain held its resonance.
   const CHAIN_MIN = 8;
-  function chainCheck(frames, keys) {
+  function chainCheck(frames, keys, min = CHAIN_MIN) {
     const by = Object.fromEntries(keys.map(k => [k, []]));
     for (const f of frames) if (f && by[f.key]) by[f.key].push(f.res);
-    const per = keys.map(k => ({ key: k, n: by[k].length, res: by[k].length >= CHAIN_MIN ? median(by[k]) : NaN, recent: by[k].slice(-30) }));
+    const per = keys.map(k => ({ key: k, n: by[k].length, res: by[k].length >= min ? median(by[k]) : NaN, recent: by[k].slice(-30) }));
     const got = per.filter(p => Number.isFinite(p.res)), r = got.map(p => p.res);
     return { per, done: got.length, all: got.length === keys.length,
       score: got.length === keys.length ? median(r) : NaN, lo: r.length ? Math.min(...r) : NaN, hi: r.length ? Math.max(...r) : NaN };
+  }
+
+  // ---------- tongue twisters (Practice > Twisters, data/twisters.json) ----------
+  // A twister is said `reps` times in a row at a chosen pace; a take reads how fast it went, whether the resonance
+  // held on its vowels (matched as a chain's are, see resoFrame) and, for hissy ones, where the hisses sit.
+  // Pace is syllables a second over the take, from the first sound to the last (pauses inside count, as they do
+  // for a listener): about 2.5 slow, 3.8 steady (everyday speech is 3.5-5) and 5 or more fast.
+  const TW_PACE = { slow: { aim: 2.5, lo: 0, hi: 3.2 }, steady: { aim: 3.8, lo: 3.2, hi: 4.6 }, fast: { aim: 5.2, lo: 4.6, hi: Infinity } };
+  const TW_MIN = 5; // kept frames before a vowel gets a score: fast speech leaves short vowels
+  const twPaceOf = (rate) => (!Number.isFinite(rate) ? null : rate < TW_PACE.slow.hi ? 'slow' : rate < TW_PACE.steady.hi ? 'steady' : 'fast');
+  // What a twister keeps of one analyzer frame: the chain reading (r), whether there was sound (s: voice or hiss),
+  // voicing (v), the hiss centre (cog), pitch (f0) and the vowel-band level (ve) for finding syllables.
+  function twFrame(def, fr) {
+    if (!fr) return { r: null, s: false, v: false, cog: null, f0: 0, ve: -200 };
+    const v = fr.kind === 'voiced';
+    // Stricter than a chain: the free guess over every vowel must itself be one of the twister's (or a near
+    // neighbour). A twister's whole line shares one vowel list, so without this a vowel it doesn't list could be
+    // fitted to one it does: a masculine "ee" (the end of "lorry") sits where a feminine "eh" does.
+    let r = resoFrame(def, fr);
+    if (r) { const g = classifyVowel(fr.formants, VOWELS, fr.f0).vowel.key; if (!def.vowels.some(k => k === g || (VOWEL_ALT[k] || []).includes(g))) r = null; }
+    return { r, s: v || fr.kind === 'fricative', v, cog: fr.kind === 'fricative' ? fr.cog : null, f0: v ? fr.f0 : 0, ve: Number.isFinite(fr.ve) ? fr.ve : -200 };
+  }
+  // Syllables heard: each voiced stretch (3+ frames, so a stray flicker doesn't count) starts one, and inside a
+  // stretch a new one starts where the vowel-band level climbs `dip` dB back up from a dip of `dip` dB below the
+  // last peak, at least `gap` frames (about 0.1 s) on. Fast twisters run syllables together, so this undercounts a
+  // little; twisterCheck rounds to whole sayings of the twister, which absorbs that.
+  function twNuclei(frames, dip = 3, gap = 6) {
+    let n = 0, run = 0, peak = -200, valley = 200, falling = false, last = -1e9;
+    const sm = frames.map((f, i) => { if (!f.v) return null; let a = 0, c = 0; for (let j = i - 1; j <= i + 1; j++) if (frames[j] && frames[j].v) { a += frames[j].ve; c++; } return a / c; });
+    frames.forEach((f, i) => {
+      if (!f.v) { run = 0; return; }
+      run++;
+      const e = sm[i];
+      if (run === 3) { n++; last = i; peak = e; valley = e; falling = false; return; }
+      if (run < 3) return;
+      if (e > peak && !falling) peak = e;
+      if (peak - e >= dip) { falling = true; valley = Math.min(valley, e); }
+      if (falling && e - valley >= dip && i - last >= gap) { n++; last = i; peak = e; valley = e; falling = false; }
+      else if (falling) valley = Math.min(valley, e);
+    });
+    return n;
+  }
+  // frames: twFrame()s in order, ~fps a second. Returns the pace (rate, pace, reps heard, dur), the vowels (per,
+  // done, need: a score needs at least half of them; score is their middle, lo/hi the darkest and brightest),
+  // the hisses (s, sh: middle scores, NaN when fewer than 2 of that kind) and the middle pitch (f0).
+  function twisterCheck(frames, def, fps = 60) {
+    let a = -1, b = -1;
+    frames.forEach((f, i) => { if (f && f.s) { if (a < 0) a = i; b = i; } });
+    const dur = a < 0 ? 0 : (b - a + 1) / fps, fr = a < 0 ? [] : frames.slice(a, b + 1);
+    const nuc = twNuclei(fr), syl = def.syllables;
+    // Sayings: you're asked for def.reps of them. Syllables run together (fast speech) or split (an r or l between
+    // vowels can read as a dip), so the count is only trusted to say you stopped short: up to def.reps, rounded,
+    // with a tenth of slack for merged syllables. Before most of one saying is heard, the part said so far.
+    const reps = nuc >= 0.7 * syl ? Math.max(1, Math.min(def.reps, Math.round(nuc / (0.9 * syl)))) : nuc / syl;
+    const rate = dur >= 0.6 && nuc >= 2 ? reps * syl / dur : NaN;
+    const c = chainCheck(fr.map(f => f.r), def.vowels, TW_MIN);
+    const got = c.per.filter(p => Number.isFinite(p.res)), need = Math.max(1, Math.ceil(def.vowels.length / 2));
+    const hs = def.hiss ? pairsCheck(fr.map(f => ({ cog: f.cog, voiced: f.v })), 3) : { s: [], sh: [] };
+    const hm = (l) => (l.length >= 2 ? median(l.map(x => x.score)) : NaN);
+    const f0s = fr.filter(f => f.v && f.f0 > 0).map(f => f.f0);
+    return { dur, nuc, reps, rate, pace: twPaceOf(rate), per: c.per, done: got.length, need,
+      score: got.length >= need ? median(got.map(p => p.res)) : NaN, lo: c.lo, hi: c.hi,
+      s: hm(hs.s), sh: hm(hs.sh), nS: hs.s.length, nSh: hs.sh.length, f0: f0s.length ? median(f0s) : NaN };
   }
 
   // ---------- streaming analyzer ----------
@@ -3185,7 +3248,7 @@
     VOWELS, VOWEL_BY_KEY, SIBILANTS, PITCH_BANDS,
     median, quantile, hzToNote, fft, powerSpectrum, lowpassFIR, decimate,
     voiceDims, DIMS_NOT_MEASURED, textHash, soundOnset, yin, lpc, polyRoots, formants, fitVowel, scoreVowel, pitchLimited, pitchLimitHz, scoreSpread, plausible, F1_PITCH_RATIO, SCORE_RANGE, RES_SCALE, RES_PER_ALPHA, resScore, resAlpha, RES_AVG, RES_BANDS, fromScale1, migrateRecord, classifyVowel, heldVowelFit, HOLD_RMS, pronIndex, wordVowels, wordVowelSeq, matchWordVowel, lineVowels, FUNCTION_WORDS, sibilantAlpha, coachVowel, formantOffsets, formantSummary, coachSibilant, COACH_BAND, F1_SLACK, tractShape, isolation, ISO_RULES, voiceQuality, breathiness, BREATH_BAND, BREATH_SCALE, breathFromScale1, breathWindowUneven, BREATH_EVEN, countSyllables, speechStretches, edgeCues, alignWords, soundClasses, alignByClass, retagFrames, readingVowels, READ_VMAP_MIN, placeWords, wordReport, missedWords, MISS_VOICED, MISS_MAX_SHARE, matchScript, normWord, MATCH_MIN, readingTimeline, wordSpans, heardWords, HEARD_SURE, spectrogram, warpSpectrogram, specStrip, stripReads, compareStrips, wideColumn, WIDE_HZ, analyzeReading, analyzeReadingSteps, warpTimeline, timelineAt, spanFormants, REF_LAG, readingPhrases, focusSpots, spotStats, compareTries, wordShortfall, clipStats, mergeWordReports, vowelMap, prosodyStats, micVoiceCheck, readingsCheck, RC_STEPS, pooledResonance, LOOSE_WORD_MIN, READ_RES_SOLID, VOICED_MAX_BW, SPEECH_SPREAD, WIDE_F1_BW, F1_OFF_RMS, pickFormants, f1OnPitch, F1_ON_PITCH, tameH1, H1_KEEP, NucleusTracker, Analyzer, PITCH_MIN, PITCH_MAX, SING_PITCH_MAX,
-    whisperFormants, whisperFit, whisperBrightness, sirenLegs, SIREN_STEP, WHISPER_SHIFT, SIB_SPLIT, sibBursts, glideTurns, GLIDE_STEP, sibScore, glideCheck, ladderCheck, pairsCheck, RUNG_MIN, resoFrame, dogHolds, dogCheck, DOG, chainCheck, CHAIN_MIN,
+    whisperFormants, whisperFit, whisperBrightness, sirenLegs, SIREN_STEP, WHISPER_SHIFT, SIB_SPLIT, sibBursts, glideTurns, GLIDE_STEP, sibScore, glideCheck, ladderCheck, pairsCheck, RUNG_MIN, resoFrame, dogHolds, dogCheck, DOG, chainCheck, CHAIN_MIN, TW_PACE, TW_MIN, twPaceOf, twFrame, twNuclei, twisterCheck,
     dealFeeling, voicedTakes,
     parseLyrics, parseNotes, melodyMatch, nearestNote, lyricLineAt, singSummary, SING_WHY, instrumentalLine, SING_RES_SOLID, SING_RES_MIN, heldNotes, midiName, lineSyllables, SingFollower, lrcSync, lyricsSearchUrl, lyricsResults, LYRICS_API,
     LYRICS_OVH, LYRICS_SOURCES, LRCLIB_CLIENT, APP_BUILD, APP_BUILT, buildLabel, newerBuild, ovhSearchUrl, ovhLyricsUrl, ovhResults, ovhLyrics, lyricsWebUrl, getJson, getJsonRetry, findLyrics, loadLyricsText,
