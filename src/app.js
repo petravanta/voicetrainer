@@ -1629,33 +1629,59 @@
   // model: D.voiceDims(...); opt.extra: { rowKey: html } shown under a row's verdict (a change since last time,
   // the reference voice's number); opt.more: { rowKey: text } under its value; opt.live: formants in Hz (one take);
   // opt.F: the take's F1-F3 (Hz) for opt.live; opt.title
+  // opt.brief: the summary only (no F1-F3 rows, no "not measured" line); dimsDetailHtml shows those in More detail
   function dimsHtml(model, opt = {}) {
     if (!model || !model.groups.length) return '';
+    const brief = !!opt.brief;
     const ex = opt.extra || {}, more = opt.more || {};
     const row = (r) => {
       const m = more[r.key] != null ? more[r.key] : r.more || '';
       return `<div class="dim-row ${r.status}${DIM_RB.has(r.key) ? ' rb' : ''}" data-dim="${r.key}">`
-        + `<span class="dim-lab">${r.label}${r.sub ? ` <small>${r.sub}</small>` : ''}${DIM_INFO[r.key] ? infoHtml(`About ${r.label.toLowerCase()}`, DIM_INFO[r.key]) : ''}</span>`
+        + `<span class="dim-lab">${r.label}${r.sub ? ` <small>${r.sub}</small>` : ''}${DIM_INFO[r.key] ? infoHtml(`About ${r.label.toLowerCase()}`, brief && r.key === 'res' ? DIM_INFO.res.replace('The three rows under it are', 'More detail, further down, shows') : DIM_INFO[r.key]) : ''}</span>`
         + `<span class="dim-val"><b>${r.value}</b>${m ? `<small>${m}</small>` : ''}</span>`
         + dimTrack(r.pos, r.zone, DIM_RB.has(r.key), r.key === 'breath' || r.key === 'spread' || r.key === 'share')
         + `<span class="dim-vs"><span class="dim-verdict">${r.status === 'ok' ? '✓ ' : ''}${r.verdict}</span>${r.goal ? `<small class="dim-goal">goal ${r.goal}</small>` : ''}${ex[r.key] ? `<span class="dim-ex">${ex[r.key]}</span>` : ''}</span></div>`;
     };
-    const foRow = (x, worst) => {
+    const foRow = dimFoRow(opt);
+    const groups = model.groups.map(g => {
+      let body = g.rows.map(row).join('');
+      if (g.fo && !brief) body += `<div class="dim-sub" role="group" aria-label="The three formants">${g.fo.rows.map(x => foRow(x, g.fo.worst)).join('')}</div>`
+        + (g.note ? `<p class="dim-note small">${g.note}</p>` : '');
+      return `<section class="dim-g" data-g="${g.key}"><h5 class="dim-h">${g.title}${g.fo && !brief ? infoHtml('How the formants are compared', DIM_INFO.fo) : ''}</h5>${body}</section>`;
+    }).join('');
+    return `<div class="dims${brief ? ' brief' : ''}"><div class="section-head"><h4>${opt.title || 'Voice dimensions'}</h4><span class="muted small">goal: ${model.goal === 'fem' ? 'feminine' : 'masculine'}</span></div>
+      <div class="dims-grid">${groups}</div>
+      ${brief ? '' : dimsNmHtml(model)}</div>`;
+  }
+  const dimsNmHtml = (model) => `<p class="dims-nm small muted">Not measured yet: ${model.notMeasured.join(', ')}.${infoHtml('What the app does not measure yet', DIM_INFO.none)}</p>`;
+  // the resonance score's three formants (and the larynx hint), for More detail under a brief summary
+  function dimsDetailHtml(model, opt = {}) {
+    const g = model && model.groups.find(x => x.fo);
+    if (!g) return '';
+    const foRow = dimFoRow(opt);
+    return `<div class="dims dims-fo"><div class="section-head"><h4>${opt.title || 'Formant by formant'}${infoHtml('How the formants are compared', DIM_INFO.fo)}</h4><span class="muted small">what the resonance score is made from</span></div>
+      <div class="dim-sub" role="group" aria-label="The three formants">${g.fo.rows.map(x => foRow(x, g.fo.worst)).join('')}</div>
+      ${g.note ? `<p class="dim-note small">${g.note}</p>` : ''}</div>`;
+  }
+  // More detail: the fine-grained part of a report, folded away at its end. Open or shut is remembered on this device.
+  const MORE_KEY = 'voicetrainer.moredetail';
+  const moreOpen = () => { try { return localStorage.getItem(MORE_KEY) === '1'; } catch (e) { return false; } };
+  document.addEventListener('toggle', (e) => {
+    const d = e.target; if (!d || !d.classList || !d.classList.contains('more-detail')) return;
+    try { localStorage.setItem(MORE_KEY, d.open ? '1' : '0'); } catch (err) {}
+  }, true);
+  function moreDetailHtml(inner, what) {
+    if (!inner || !inner.trim()) return '';
+    return `<details class="more-detail"${moreOpen() ? ' open' : ''}><summary><h4>More detail</h4><span class="muted small">${what}</span></summary><div class="more-body">${inner}</div></details>`;
+  }
+  function dimFoRow(opt) {
+    return (x, worst) => {
       const cls = x.skip ? 'na' : x.unsure ? 'unsure' : x.need ? 'off' : 'ok', i = x.i;
       const val = opt.live && opt.F ? `${Math.round(opt.F[i])} Hz` : x.score != null ? String(Math.round(x.score)) : '--';
       return `<div class="dim-row dim-fo ${cls}${i === worst ? ' worst' : ''}${cls === 'ok' ? ' rb' : ''}" data-dim="F${i + 1}">`
         + `<span class="dim-lab"><b>F${i + 1}</b> <small>${FO_ROLE[i]}</small></span><span class="dim-val">${val}</span>`
         + dimTrack(x.score, x.zone, true, false) + `<span class="dim-vs"><span class="dim-verdict">${!x.skip && !x.need ? '✓ in zone' : foVal(x, !!opt.live)}</span></span></div>`;
     };
-    const groups = model.groups.map(g => {
-      let body = g.rows.map(row).join('');
-      if (g.fo) body += `<div class="dim-sub" role="group" aria-label="The three formants">${g.fo.rows.map(x => foRow(x, g.fo.worst)).join('')}</div>`
-        + (g.note ? `<p class="dim-note small">${g.note}</p>` : '');
-      return `<section class="dim-g" data-g="${g.key}"><h5 class="dim-h">${g.title}${g.fo ? infoHtml('How the formants are compared', DIM_INFO.fo) : ''}</h5>${body}</section>`;
-    }).join('');
-    return `<div class="dims"><div class="section-head"><h4>${opt.title || 'Voice dimensions'}</h4><span class="muted small">goal: ${model.goal === 'fem' ? 'feminine' : 'masculine'}</span></div>
-      <div class="dims-grid">${groups}</div>
-      <p class="dims-nm small muted">Not measured yet: ${model.notMeasured.join(', ')}.${infoHtml('What the app does not measure yet', DIM_INFO.none)}</p></div>`;
   }
   // the off formants of one vowel, as a short line for its row in the vowel list
   function foVowelLine(off) {
@@ -3639,13 +3665,15 @@
     const sc = res.score != null && Number.isFinite(res.score) ? res.score : (res.vowelScore ?? res.sibScore);
     parts.push(`<div class="result">
       <div class="result-score"><strong>${Math.round(sc)}</strong><span>${res.type === 'word' ? 'word score (vowel and hiss)' : label}</span><span class="pill ${onTarget(sc) ? 'good' : 'warn'}">${onTarget(sc) ? 'on target' : 'off target'}</span></div>
-      ${dimsHtml(model, { title: 'This take', live: true, F: res.F, more: { s: s && res.sib === 's' ? `${(res.cog / 1000).toFixed(1)} kHz` : '', sh: s && res.sib === 'sh' ? `${(res.cog / 1000).toFixed(1)} kHz` : '' } })}
-      ${fo && fo.worst != null ? `<p class="fo-say small">Furthest off: ${foName(fo.worst)}, ${FO_MOVE[fo.worst][fo.rows[fo.worst].need > 0 ? 0 : 1]}.</p>` : ''}
-      ${v ? `<details class="dim-hz"><summary>Formants in Hz, against the averages</summary><table class="formant-table"><thead><tr><th></th><th>You</th><th>Masc avg</th><th>Fem avg</th></tr></thead><tbody>
+      ${v ? `<p class="tip">${vowelTip(res)}</p>` : ''}${s ? `<p class="tip">${sibTip(res)}</p>` : ''}
+      ${dimsHtml(model, { brief: true, title: 'This take', live: true, F: res.F, more: { s: s && res.sib === 's' ? `${(res.cog / 1000).toFixed(1)} kHz` : '', sh: s && res.sib === 'sh' ? `${(res.cog / 1000).toFixed(1)} kHz` : '' } })}
+      ${moreDetailHtml((fo && fo.worst != null ? `<p class="fo-say small">Furthest off: ${foName(fo.worst)}, ${FO_MOVE[fo.worst][fo.rows[fo.worst].need > 0 ? 0 : 1]}.</p>` : '')
+        + dimsDetailHtml(model, { live: true, F: res.F })
+        + (v ? `<p class="small muted dim-hz-h">Formants in Hz, against the averages</p><table class="formant-table"><thead><tr><th></th><th>You</th><th>Masc avg</th><th>Fem avg</th></tr></thead><tbody>
         ${fo.rows.map((r, i) => `<tr class="${r.skip ? 'na' : r.need ? 'off' : 'ok'}${i === fo.worst ? ' worst' : ''}"><td>${['Jaw', 'Tongue', 'Lips, larynx'][i]} <small>F${i + 1}</small></td><td>${Math.round(res.F[i])}</td><td>${v.M[i]}</td><td>${v.W[i]}</td></tr>`).join('')}
-        </tbody></table></details>` : ''}
-      ${s ? `<p class="small muted">Hiss centre ${(res.cog / 1000).toFixed(1)} kHz; masc avg ${(s.M / 1000).toFixed(1)}, fem avg ${(s.W / 1000).toFixed(1)}.</p>` : ''}
-      ${v ? `<p class="tip">${vowelTip(res)}</p>` : ''}${s ? `<p class="tip">${sibTip(res)}</p>` : ''}</div>`);
+        </tbody></table>` : '')
+        + (s ? `<p class="small muted">Hiss centre ${(res.cog / 1000).toFixed(1)} kHz; masc avg ${(s.M / 1000).toFixed(1)}, fem avg ${(s.W / 1000).toFixed(1)}.</p>` : ''),
+        v ? 'each formant, in Hz' : 'the hiss in kHz')}</div>`);
     box.innerHTML = parts.join('');
   }
 
@@ -4040,7 +4068,9 @@
         res: Number.isFinite(st.resonance) ? { score: st.resonance } : null,
         fo: st.map.length ? D.formantSummary(st.map, state.goal, st.pitch ? st.pitch.median : 0) : null,
         breath: Number.isFinite(st.breath) ? st.breath : null, sib: { s: st.sib.s && st.sib.s.score, sh: st.sib.sh && st.sib.sh.score } });
-      const html = model.groups.length ? dimsHtml(model, { title: 'This session so far', more: { breath: Number.isFinite(st.breath) ? breathWord(st.breath) : '' } })
+      const fo = $('sess-fo');
+      if (fo) { const fh = dimsDetailHtml(model) + (model.groups.length ? dimsNmHtml(model) : ''), fk = fh.replace(/info-dyn-\d+/g, ''); if (fo._key !== fk && !fo.querySelector('.info-btn[aria-expanded="true"]')) { fo._key = fk; fo.innerHTML = fh; } }
+      const html = model.groups.length ? dimsHtml(model, { brief: true, title: 'This session so far', more: { breath: Number.isFinite(st.breath) ? breathWord(st.breath) : '' } })
         : '<p class="empty">Speak, hold a vowel or an "sss": pitch, resonance score, formants, breathiness and sibilants appear here, each against your goal.</p>';
       // redrawn twice a second while you speak: not while one of its info badges is open, nor when nothing changed
       const key = html.replace(/info-dyn-\d+/g, '');
@@ -5023,6 +5053,7 @@
   // the timeline; readings with no timeline here (older ones, or from another device) keep Word by word.
   function timelineTakesOver(box, el, T) {
     const wr = box.querySelector('.wr'); if (wr) wr.hidden = true;
+    const what = box.querySelector('.more-detail > summary .muted'); if (what) what.textContent = what.textContent.replace(', word by word', '');
     box.tlJump = (a) => { T.pickWord(a); el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
   }
   const TLSpec = { id: null, spec: null }; // the last recording's spectrogram, so reopening it is instant
@@ -5465,8 +5496,13 @@
       + infoHtml('About the reference voice', refWho === 'neural voice'
         ? "A neural text-to-speech voice (Kokoro) read this passage ahead of time, and the app measures it exactly the way it measures you. Its words are laid over yours word by word, so a different pace doesn't matter. It sounds like a person, with a person's melody, so it is a good target to aim at. It is one voice, though, not the only way to sound feminine or masculine. Pick Demo voice under Voice settings for the app's own synthetic voice, whose pitch and resonance you can set."
         : "The app's demo voice reads the same passage at the pitch, resonance and brightness set in Voice settings, and the app measures it exactly the way it measures you. Its words are laid over yours word by word, so a different pace doesn't matter. Use it as a target to aim at, and as a check: where the demo voice reads close to what it was set to, the measuring works for that bit of the passage. It is a machine voice, so its melody is simpler than real speech.") + '</div>';
+    const dims = readingDims(rec);
+    // Summary first (the headline numbers, how it went, what to work on), then the timeline, and the fine detail
+    // (each formant, each vowel, word by word) folded into More detail at the end.
+    const detail = moreDetailHtml(dimsDetailHtml(dims) + vowelMapHtml(rec, ref) + wordReportHtml(rec, spots, ref) + (dims.groups.length ? dimsNmHtml(dims) : ''),
+      'each formant, each vowel' + (rec.byWord ? ', word by word' : ''));
     box.innerHTML = `<div class="section-head"><h3>${escapeHtml(rec.title)}${isRef ? `: the ${RefRead.who(rec)}` : ''}</h3><span class="muted small">${isRef ? `Not saved · ${clockOf(rec.seconds)} long` : rec.partial ? `Partial reading (${rec.cover}% read), kept out of the trend` : `${rec.cover}% read in ${Math.round(rec.seconds / 6) / 10} min`}</span></div>
-      ${dimsHtml(readingDims(rec), { more: { breath: rec.breath != null ? breathWord(rec.breath) : '' }, extra: {
+      ${dimsHtml(dims, { brief: true, title: 'Summary', more: { breath: rec.breath != null ? breathWord(rec.breath) : '' }, extra: {
         res: (rec.resShaky || rec.resonance == null ? resNote(rec) : '') + (isRef ? (clip ? '' : `<small>set to ${setRes}</small>`) : delta(rec.resonance, last && last.resonance) + (ref && ref.resonance != null ? `<small class="ref-num">${ref.voice.clip ? 'neural' : 'demo'} ${Math.round(ref.resonance)}</small>` : '')),
         s: isRef ? '' : delta(rec.sibS, last && last.sibS),
         pitch: (isRef ? (clip ? '' : `<small>set to ${vv.pitch} Hz</small>`) : '') + (ref && ref.pitchMedian != null ? `<small class="ref-num">${ref.voice.clip ? 'neural' : 'demo'} ${ref.pitchMedian} Hz</small>` : ''),
@@ -5474,12 +5510,11 @@
       ${isRef && clip ? `<p class="small">A neural voice (${escapeHtml(vv.name)}, Kokoro) reading this passage, made ahead of time and measured exactly the way your readings are. It sounds like a person, so its pitch moves and its vowels vary the way real speech does. Your own readings of this passage can show it as a dashed line: Compare with the neural voice.${infoHtml('About the neural voice reading', "Kokoro-82M, an open text-to-speech model, read each built-in passage once, and the model itself gave the moment each word starts, so the app knows where every word is. It reads in a feminine or a masculine voice, following the voice type in Voice settings; its pitch and resonance are its own. Your own passages use the demo voice, whose pitch and resonance you can set. Nothing here is saved.")}</p>`
         : isRef ? `<p class="small">The demo voice reading this passage at ${vv.pitch} Hz, resonance ${setRes} and brightness ${vv.bright} (${vv.style === 'natural' ? 'Natural' : 'Classic'}), measured exactly the way your readings are. Where a word reads far from what the voice was set to, the measuring falls short there, not the voice. Your own readings of this passage can show it as a dashed line: Compare with the demo voice.${infoHtml('About the demo voice reading', "The app makes this voice itself, from the passage's spelling and a pronunciation dictionary, so it knows exactly when each word starts and which vowels it should have. It is not a real speaker: its melody is simple and its consonants are rough, but its pitch and resonance are exactly what Voice settings asks for. Change those there and open this again to hear and measure another voice. Nothing here is saved.")}</p>`
         : `<p class="small muted">${rec.partial ? 'Read at least 70% of the passage for a reading to count in the trend.' : best != null ? (better(rec.resonance, best) || rec.resonance === best ? 'Your best resonance on this passage so far.' : `Your best on this passage is ${Math.round(best)}.`) : 'Your first full reading of this passage. Read it again another day to see the trend.'}</p>`}
-      ${refLine}
-      ${weak.length ? `<p class="small"><b>Furthest from your target:</b> ${weak.map(([k, s]) => `<button type="button" class="chip" data-weak="${k}">${D.VOWEL_BY_KEY[k].cue.split(' ')[0]} ${Math.round(s)}</button>`).join(' ')} <span class="muted">Tap one to practise it.</span></p>` : ''}
       ${isRef ? '' : focusHtml(rec, spots)}
-      ${vowelMapHtml(rec, ref)}
+      ${weak.length ? `<p class="small"><b>Vowels furthest from your target:</b> ${weak.map(([k, s]) => `<button type="button" class="chip" data-weak="${k}">${D.VOWEL_BY_KEY[k].cue.split(' ')[0]} ${Math.round(s)}</button>`).join(' ')} <span class="muted">Tap one to practise it.</span></p>` : ''}
+      ${refLine}
       <div class="tl" id="rd-tl" hidden></div>
-      ${wordReportHtml(rec, spots, ref)}
+      ${detail}
       <div class="btn-row"><button type="button" class="btn sm" id="rd-again">${isRef ? 'Read it yourself' : 'Read it again'}</button>${isRef ? '' : '<button type="button" class="btn sm ghost" id="rd-discard">Discard this reading</button><button type="button" class="btn sm ghost" id="rd-audio" hidden>Save audio</button>'}<button type="button" class="btn sm ghost" id="rd-close">Close</button></div>`;
     wireWordReport(box, rec, ref);
     wireTimeline(box, rec, ref);
@@ -5853,6 +5888,7 @@
       svg.querySelectorAll('.wr-hl.on').forEach(x => x.classList.remove('on'));
       const hl = svg.querySelector(`.wr-hl[data-ph="${b.dataset.ph}"]`); if (!hl) return;
       hl.classList.add('on');
+      const md = scroll.closest('details'); if (md) md.open = true;
       scroll.scrollTo({ left: Math.max(0, +hl.getAttribute('x') - 24), behavior: 'smooth' });
       scroll.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }));
@@ -7927,6 +7963,7 @@
     $('btn-stop').addEventListener('click', stop);
     $('file-in').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) playFile(f); e.target.value = ''; });
     $('btn-reset').addEventListener('click', () => { session = newSession(); resetSessionViews(); });
+    if ($('sess-more')) $('sess-more').open = moreOpen();
     $('sess-vmap').addEventListener('click', (e) => { const g = e.target.closest('[data-vm]'); const def = g && DRILLS.vowels.find(d => d.vowel === g.dataset.vm); if (def) openDrill(def); });
     for (const t of TABS) $('tab-' + t).addEventListener('click', () => { state.tab = t; renderDrillGrid(); });
     initSpecHelp(); initTractHelp(); initInfoBadges(); initBuildLine();

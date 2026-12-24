@@ -1152,3 +1152,19 @@ a { color: var(--accent); }
 .tw-paces .btn { flex: 1 1 0; min-width: 0; }
 .tw-paces .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .tw-pace-note { margin: 6px 0 0; }
+
+/* More detail: the fine-grained end of a report (formants, each vowel, word by word), folded away */
+.dims.brief .dim-g[data-g="res"] { grid-row: auto; }
+.more-detail { margin: 14px 0 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.more-detail > summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; cursor: pointer; list-style: none; border-radius: 6px; }
+.more-detail > summary::-webkit-details-marker { display: none; }
+.more-detail > summary::before { content: ""; flex: none; align-self: center; width: 7px; height: 7px; margin: 0 2px 0 2px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+.more-detail[open] > summary::before { transform: rotate(45deg); }
+.more-detail > summary h4 { margin: 0; }
+.more-detail > summary:hover h4 { color: var(--accent); }
+.more-detail > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.more-body { display: grid; gap: 4px; margin-top: 6px; }
+.more-body > .dims { margin-top: 6px; }
+.dims-fo .dim-sub { padding-top: 0; }
+.dim-hz-h { margin: 8px 0 0; }
+@media (prefers-reduced-motion: reduce) { .more-detail > summary::before { transition: none; } }
