@@ -1647,15 +1647,27 @@
         + `<span class="dim-lab"><b>F${i + 1}</b> <small>${FO_ROLE[i]}</small></span><span class="dim-val">${val}</span>`
         + dimTrack(x.score, x.zone, true, false) + `<span class="dim-vs"><span class="dim-verdict">${!x.skip && !x.need ? '✓ in zone' : foVal(x, !!opt.live)}</span></span></div>`;
     };
-    const groups = model.groups.map(g => {
-      let body = g.rows.map(row).join('');
-      if (g.fo) body += `<div class="dim-sub" role="group" aria-label="The three formants">${g.fo.rows.map(x => foRow(x, g.fo.worst)).join('')}</div>`
-        + (g.note ? `<p class="dim-note small">${g.note}</p>` : '');
-      return `<section class="dim-g" data-g="${g.key}"><h5 class="dim-h">${g.title}${g.fo ? infoHtml('How the formants are compared', DIM_INFO.fo) : ''}</h5>${body}</section>`;
+    // opt.fo: where the F1-F3 rows go. 'inline' under the resonance score; 'end' (default) in their own card after
+    // every other group, so the summary reads first; 'none' leaves them out (the caller shows dimsFoHtml further down)
+    const foAt = opt.fo || 'end';
+    const foBody = (g) => `<div class="dim-sub" role="group" aria-label="The three formants">${g.fo.rows.map(x => foRow(x, g.fo.worst)).join('')}</div>`
+      + (g.note ? `<p class="dim-note small">${g.note}</p>` : '');
+    const foG = model.groups.find(g => g.fo);
+    if (opt.foOnly) return foG ? `<section class="dim-g dim-g-fo" data-g="fo">${foBody(foG)}</section>` : '';
+    let groups = model.groups.map(g => {
+      const inl = g.fo && foAt === 'inline';
+      const body = g.rows.map(row).join('') + (inl ? foBody(g) : '');
+      return `<section class="dim-g${inl ? ' has-fo' : ''}" data-g="${g.key}"><h5 class="dim-h">${g.title}${inl ? infoHtml('How the formants are compared', DIM_INFO.fo) : ''}</h5>${body}</section>`;
     }).join('');
+    if (foG && foAt === 'end') groups += `<section class="dim-g dim-g-fo" data-g="fo"><h5 class="dim-h">Resonance in detail <small class="muted">F1, F2, F3</small>${infoHtml('How the formants are compared', DIM_INFO.fo)}</h5>${foBody(foG)}</section>`;
     return `<div class="dims"><div class="section-head"><h4>${opt.title || 'Voice dimensions'}</h4><span class="muted small">goal: ${model.goal === 'fem' ? 'feminine' : 'masculine'}</span></div>
       <div class="dims-grid">${groups}</div>
       <p class="dims-nm small muted">Not measured yet: ${model.notMeasured.join(', ')}.${infoHtml('What the app does not measure yet', DIM_INFO.none)}</p></div>`;
+  }
+  // The F1-F3 rows on their own, for the detail section at the end of a reading report
+  function dimsFoHtml(model) {
+    const body = model ? dimsHtml(model, { foOnly: true }) : '';
+    return body ? `<div class="dims dims-fo"><div class="section-head"><h4>Formant by formant${infoHtml('How the formants are compared', DIM_INFO.fo)}</h4><span class="muted small">what makes up the resonance score</span></div>${body}</div>` : '';
   }
   // the off formants of one vowel, as a short line for its row in the vowel list
   function foVowelLine(off) {
@@ -5465,8 +5477,9 @@
       + infoHtml('About the reference voice', refWho === 'neural voice'
         ? "A neural text-to-speech voice (Kokoro) read this passage ahead of time, and the app measures it exactly the way it measures you. Its words are laid over yours word by word, so a different pace doesn't matter. It sounds like a person, with a person's melody, so it is a good target to aim at. It is one voice, though, not the only way to sound feminine or masculine. Pick Demo voice under Voice settings for the app's own synthetic voice, whose pitch and resonance you can set."
         : "The app's demo voice reads the same passage at the pitch, resonance and brightness set in Voice settings, and the app measures it exactly the way it measures you. Its words are laid over yours word by word, so a different pace doesn't matter. Use it as a target to aim at, and as a check: where the demo voice reads close to what it was set to, the measuring works for that bit of the passage. It is a machine voice, so its melody is simpler than real speech.") + '</div>';
+    const dimsModel = readingDims(rec);
     box.innerHTML = `<div class="section-head"><h3>${escapeHtml(rec.title)}${isRef ? `: the ${RefRead.who(rec)}` : ''}</h3><span class="muted small">${isRef ? `Not saved · ${clockOf(rec.seconds)} long` : rec.partial ? `Partial reading (${rec.cover}% read), kept out of the trend` : `${rec.cover}% read in ${Math.round(rec.seconds / 6) / 10} min`}</span></div>
-      ${dimsHtml(readingDims(rec), { more: { breath: rec.breath != null ? breathWord(rec.breath) : '' }, extra: {
+      ${dimsHtml(dimsModel, { fo: 'none', more: { breath: rec.breath != null ? breathWord(rec.breath) : '' }, extra: {
         res: (rec.resShaky || rec.resonance == null ? resNote(rec) : '') + (isRef ? (clip ? '' : `<small>set to ${setRes}</small>`) : delta(rec.resonance, last && last.resonance) + (ref && ref.resonance != null ? `<small class="ref-num">${ref.voice.clip ? 'neural' : 'demo'} ${Math.round(ref.resonance)}</small>` : '')),
         s: isRef ? '' : delta(rec.sibS, last && last.sibS),
         pitch: (isRef ? (clip ? '' : `<small>set to ${vv.pitch} Hz</small>`) : '') + (ref && ref.pitchMedian != null ? `<small class="ref-num">${ref.voice.clip ? 'neural' : 'demo'} ${ref.pitchMedian} Hz</small>` : ''),
@@ -5475,11 +5488,13 @@
         : isRef ? `<p class="small">The demo voice reading this passage at ${vv.pitch} Hz, resonance ${setRes} and brightness ${vv.bright} (${vv.style === 'natural' ? 'Natural' : 'Classic'}), measured exactly the way your readings are. Where a word reads far from what the voice was set to, the measuring falls short there, not the voice. Your own readings of this passage can show it as a dashed line: Compare with the demo voice.${infoHtml('About the demo voice reading', "The app makes this voice itself, from the passage's spelling and a pronunciation dictionary, so it knows exactly when each word starts and which vowels it should have. It is not a real speaker: its melody is simple and its consonants are rough, but its pitch and resonance are exactly what Voice settings asks for. Change those there and open this again to hear and measure another voice. Nothing here is saved.")}</p>`
         : `<p class="small muted">${rec.partial ? 'Read at least 70% of the passage for a reading to count in the trend.' : best != null ? (better(rec.resonance, best) || rec.resonance === best ? 'Your best resonance on this passage so far.' : `Your best on this passage is ${Math.round(best)}.`) : 'Your first full reading of this passage. Read it again another day to see the trend.'}</p>`}
       ${refLine}
-      ${weak.length ? `<p class="small"><b>Furthest from your target:</b> ${weak.map(([k, s]) => `<button type="button" class="chip" data-weak="${k}">${D.VOWEL_BY_KEY[k].cue.split(' ')[0]} ${Math.round(s)}</button>`).join(' ')} <span class="muted">Tap one to practise it.</span></p>` : ''}
       ${isRef ? '' : focusHtml(rec, spots)}
-      ${vowelMapHtml(rec, ref)}
       <div class="tl" id="rd-tl" hidden></div>
       ${wordReportHtml(rec, spots, ref)}
+      <div class="rd-detail"><h4 class="eyebrow"><span>In detail</span><span>sound by sound</span></h4>
+      ${weak.length ? `<p class="small"><b>Vowels furthest from your target:</b> ${weak.map(([k, s]) => `<button type="button" class="chip" data-weak="${k}">${D.VOWEL_BY_KEY[k].cue.split(' ')[0]} ${Math.round(s)}</button>`).join(' ')} <span class="muted">Tap one to practise it.</span></p>` : ''}
+      ${vowelMapHtml(rec, ref)}
+      ${dimsFoHtml(dimsModel)}</div>
       <div class="btn-row"><button type="button" class="btn sm" id="rd-again">${isRef ? 'Read it yourself' : 'Read it again'}</button>${isRef ? '' : '<button type="button" class="btn sm ghost" id="rd-discard">Discard this reading</button><button type="button" class="btn sm ghost" id="rd-audio" hidden>Save audio</button>'}<button type="button" class="btn sm ghost" id="rd-close">Close</button></div>`;
     wireWordReport(box, rec, ref);
     wireTimeline(box, rec, ref);
