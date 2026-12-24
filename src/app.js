@@ -1630,6 +1630,7 @@
   // the reference voice's number); opt.more: { rowKey: text } under its value; opt.live: formants in Hz (one take);
   // opt.F: the take's F1-F3 (Hz) for opt.live; opt.title
   // opt.brief: the summary only (no F1-F3 rows, no "not measured" line); dimsDetailHtml shows those in More detail
+  const BRIEF_LABEL = { spread: 'Melody', share: 'Time in band' }; // shorter labels for the one-line rows of the brief summary
   function dimsHtml(model, opt = {}) {
     if (!model || !model.groups.length) return '';
     const brief = !!opt.brief;
@@ -1637,12 +1638,15 @@
     const row = (r) => {
       const m = more[r.key] != null ? more[r.key] : r.more || '';
       return `<div class="dim-row ${r.status}${DIM_RB.has(r.key) ? ' rb' : ''}" data-dim="${r.key}">`
-        + `<span class="dim-lab">${r.label}${r.sub ? ` <small>${r.sub}</small>` : ''}${DIM_INFO[r.key] ? infoHtml(`About ${r.label.toLowerCase()}`, brief && r.key === 'res' ? DIM_INFO.res.replace('The three rows under it are', 'More detail, further down, shows') : DIM_INFO[r.key]) : ''}</span>`
+        + `<span class="dim-lab">${brief && BRIEF_LABEL[r.key] || r.label}${r.sub && !brief ? ` <small>${r.sub}</small>` : ''}${DIM_INFO[r.key] ? infoHtml(`About ${r.label.toLowerCase()}`, brief && r.key === 'res' ? DIM_INFO.res.replace('The three rows under it are', 'More detail, further down, shows') : DIM_INFO[r.key]) : ''}</span>`
         + `<span class="dim-val"><b>${r.value}</b>${m ? `<small>${m}</small>` : ''}</span>`
         + dimTrack(r.pos, r.zone, DIM_RB.has(r.key), r.key === 'breath' || r.key === 'spread' || r.key === 'share')
-        + `<span class="dim-vs"><span class="dim-verdict">${r.status === 'ok' ? '✓ ' : ''}${r.verdict}</span>${r.goal ? `<small class="dim-goal">goal ${r.goal}</small>` : ''}${ex[r.key] ? `<span class="dim-ex">${ex[r.key]}</span>` : ''}</span></div>`;
+        + `<span class="dim-vs"><span class="dim-verdict">${r.status === 'ok' ? '✓ ' : ''}${brief && r.key === 'share' ? '' : r.verdict}</span>${r.goal ? `<small class="dim-goal">goal ${r.goal}</small>` : ''}${ex[r.key] ? `<span class="dim-ex">${ex[r.key]}</span>` : ''}</span></div>`;
     };
     const foRow = dimFoRow(opt);
+    // the brief summary: every measure as one compact row in a single list, no group boxes
+    if (brief) return `<div class="dims brief"><div class="section-head"><h4>${opt.title || 'Summary'}</h4><span class="muted small">goal: ${model.goal === 'fem' ? 'feminine' : 'masculine'}</span></div>
+      <div class="dims-list">${model.groups.map(g => g.rows.map(row).join('')).join('')}</div></div>`;
     const groups = model.groups.map(g => {
       let body = g.rows.map(row).join('');
       if (g.fo && !brief) body += `<div class="dim-sub" role="group" aria-label="The three formants">${g.fo.rows.map(x => foRow(x, g.fo.worst)).join('')}</div>`

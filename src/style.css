@@ -1168,3 +1168,23 @@ a { color: var(--accent); }
 .dims-fo .dim-sub { padding-top: 0; }
 .dim-hz-h { margin: 8px 0 0; }
 @media (prefers-reduced-motion: reduce) { .more-detail > summary::before { transition: none; } }
+
+/* the brief summary: one list of compact rows (label, value, a small bar, verdict), two columns where there's room */
+.dims.brief { gap: 6px; }
+.dims-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 0 22px; border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px; }
+.dims.brief .dim-row { grid-template-columns: minmax(7em, 1fr) auto minmax(44px, 110px) minmax(6.5em, auto); grid-template-areas: none; gap: 2px 10px; padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size: 0.86rem; }
+.dims.brief .dim-row > * { grid-area: auto; }
+.dims.brief .dim-lab { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dims.brief .dim-val { text-align: left; }
+.dims.brief .dim-val small { display: inline; margin-left: 5px; font-size: 0.72rem; }
+.dims.brief .dim-goal { display: none; }
+.dims-list > .dim-row:last-child { border-bottom: 0; }
+.dims.brief .dim-ex { display: flex; gap: 6px; justify-content: flex-end; }
+.dims.brief .dim-track { height: 8px; }
+@container (max-width: 400px) {
+  .dims-list { padding: 2px 10px; }
+  .dims.brief .dim-row { grid-template-columns: minmax(0, 1fr) auto 34px 6.6em; gap: 2px 7px; font-size: 0.82rem; padding: 6px 0; }
+  .dims.brief .dim-val small { display: none; }
+  .dims.brief .dim-vs { font-size: 0.74rem; }
+  .dims.brief .dim-lab .info-btn { margin-left: 2px; }
+}
