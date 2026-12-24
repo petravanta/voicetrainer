@@ -66,45 +66,76 @@
   DRILLS.whisper = DATA.whisper.map(w => ({ ...w, type: 'whisper', steps: (fem) => w.steps.map(s => (typeof s === 'string' ? s : fem ? s.feminine : s.masculine)) }));
   // Embodied voice: say one sound while conveying a feeling dealt from data/emotions.json. Not scored.
   DRILLS.embody = DATA.embody.map(e => ({ ...e, type: 'embody', steps: (fem) => e.steps.map(s => (typeof s === 'string' ? s : fem ? s.feminine : s.masculine)) }));
-  // The Practice tabs, by what you train. Sounds: one sound at a time, scored against typical voices for that exact
-  // sound. Skills: moving and holding resonance across sounds, checking the meter part by part, airflow, and
-  // melody and feeling. An exercise's id (what history stores) never depends on its tab, so moving one is safe.
-  // Resonance gathers what moves the whole tract: the dark-to-bright slide (a control exercise underneath)
-  // and the whispers. Expression joins intonation (prosody) and the embodied-voice game.
+  // The Practice groups, in the order you'd climb them: airflow, find each knob, hold one sound, keep it while the
+  // sound changes, keep it in running speech, then melody and feeling. Every exercise sits in exactly one group, and
+  // a group's name is used by no other group. An exercise's id (what history stores) never depends on its group, so
+  // moving one is safe. Inside a group, exercises come in labelled sections.
   const fromList = (list, ids) => ids.map(id => list.find(x => x.id === id)).filter(Boolean);
-  // big dog / little dog and the resonance chains (data/reso.json) lead the Resonance tab
+  const pick = (list, pred) => list.filter(pred);
+  // big dog / little dog and the resonance chains (data/reso.json)
   DRILLS.reso = DATA.reso.map(x => ({ ...x, type: 'reso', steps: (fem) => x.steps.map(st => (typeof st === 'string' ? st : fem ? st.feminine : st.masculine)) }));
-  DRILLS.resonance = [...DRILLS.reso, ...fromList(DRILLS.control, ['c-slide']), ...DRILLS.whisper];
-  DRILLS.control = DRILLS.control.filter(x => !DRILLS.resonance.includes(x));
-  DRILLS.expression = [...DRILLS.prosody, ...DRILLS.embody];
-  // Tongue twisters (data/twisters.json) have a tab of their own. Underneath they are resonance exercises (type
-  // 'reso', kind 'twister'): the same vowel matching as a chain, plus pace and, for hissy ones, the hisses.
+  // Tongue twisters (data/twisters.json). Underneath they are resonance exercises (type 'reso', kind 'twister'):
+  // the same vowel matching as a chain, plus pace and, for hissy ones, the hisses.
   const TW_FOCUS = { 's-sh': 's and sh', 'r-l': 'r and l', lips: 'lips and teeth', vowels: 'vowels', breath: 'one breath' };
   DRILLS.twisters = DATA.twisters.map(x => ({ ...x, type: 'reso', kind: 'twister', sub: `level ${x.level} · ${TW_FOCUS[x.focus]}`, steps: (fem) => twSteps(x, fem) }));
-  delete DRILLS.reso; delete DRILLS.whisper; delete DRILLS.prosody; delete DRILLS.embody;
-  const TAB_GROUPS = [
-    { label: 'Sounds', tabs: ['vowels', 'sibilants', 'words'] },
-    { label: 'Skills', tabs: ['resonance', 'control', 'breath', 'expression', 'twisters'] },
+  const SIBEX_HOLD = ['sb-glide', 'sb-ladder-sh', 'sb-ladder-s'];
+  const GROUPS = [
+    { key: 'breath', label: 'Breath', blurb: 'Airflow and onset',
+      covers: 'How air turns into tone: from breathy, to clear, to pressed, and starting a sound without a puff or a click. A light, clear tone carries resonance best, so this is a good warm-up.',
+      scored: 'The breathiness gauge. Most are free practice; the warm-ups aren\'t scored.',
+      sections: [
+        { label: 'Warm-ups', items: fromList(DRILLS.breath, ['b-trill', 'b-dog']) },
+        { label: 'Airflow', items: fromList(DRILLS.breath, ['b-sigh', 'b-whisper', 'b-onset', 'b-hum', 'b-scale']) },
+      ] },
+    { key: 'explore', label: 'Explore', blurb: 'Find each knob',
+      covers: 'Jaw, tongue, lips and larynx each move a different formant. Move one at a time and see which reading follows it, then move the whole tract on purpose: dark to bright, big dog to little dog, and whispering, which takes pitch out of the picture.',
+      scored: 'Whether the right formant moved (and the others stayed put); how far apart dark and bright land.',
+      sections: [
+        { label: 'One part at a time', items: DRILLS.control.filter(x => x.id !== 'c-slide') },
+        { label: 'The whole tract', items: [...fromList(DRILLS.reso, ['rs-dog']), ...fromList(DRILLS.control, ['c-slide'])] },
+        { label: 'No voice', items: DRILLS.whisper },
+      ] },
+    { key: 'sounds', label: 'Sounds', blurb: 'Hold one sound on target',
+      covers: 'One vowel or one hiss, held. Each is scored against typical voices for that exact sound, so an "ee" is never judged against an "ah" (Hillenbrand 1995). The vowels are what your resonance score is made of, in readings too, so start here. The glide and the ladders move a hiss brighter or darker on purpose.',
+      scored: 'The resonance score of the vowel; where the hiss\'s energy sits.',
+      sections: [
+        { label: 'Vowels', items: DRILLS.vowels },
+        { label: 'Hisses', items: [...DRILLS.sibilants.filter(x => x.type === 'sib'), ...fromList(DRILLS.sibilants, SIBEX_HOLD)] },
+      ] },
+    { key: 'linking', label: 'Linking', blurb: 'Keep it as sounds change',
+      covers: 'The step from held sounds to speech. A hiss into the vowel straight after it, s and sh side by side, and chains that change the vowel while your resonance stays put.',
+      scored: 'The hiss and the vowel of each word; every s and sh; each vowel in a chain.',
+      sections: [
+        { label: 'Hiss into vowel', items: DRILLS.words },
+        { label: 's or sh', items: fromList(DRILLS.sibilants, ['sb-pairs']) },
+        { label: 'Chains', items: fromList(DRILLS.reso, ['rs-chain-vowels', 'rs-chain-words']) },
+      ] },
+    { key: 'speech', label: 'Speech', blurb: 'Keep it in running speech',
+      covers: 'Whole phrases, then tongue twisters, where a busy tongue and lips tend to drag resonance back to habit. Start slow and only speed up once the resonance holds. Twister levels: 1 warm-up, 2 classic, 3 hard.',
+      scored: 'The resonance score of the main vowels; the s and sh; for twisters, your pace in syllables a second.',
+      sections: [
+        { label: 'Phrases', items: [...fromList(DRILLS.reso, ['rs-chain-phrases']), ...fromList(DRILLS.sibilants, ['sb-phrases'])] },
+        { label: 'Tongue twisters', items: DRILLS.twisters },
+      ] },
+    { key: 'expression', label: 'Expression', blurb: 'Melody and feeling',
+      covers: 'Intonation patterns (question rise, settled statement, range, stress) and one sound said with many feelings. Pitch patterns are read around your own middle pitch, so they work at any voice pitch.',
+      scored: 'How far the pitch rose, fell or moved, in semitones. The feelings game isn\'t scored.',
+      sections: [
+        { label: 'Intonation', items: DRILLS.prosody },
+        { label: 'Feeling', items: DRILLS.embody },
+      ] },
   ];
-  const TABS = TAB_GROUPS.flatMap(g => g.tabs);
-  // one line under the tabs on what the tab trains, with the longer story behind an info badge
-  const TAB_NOTES = {
-    vowels: ['Hold one vowel. It is scored against typical voices for that vowel.', 'Each vowel has its own typical masculine and feminine formants (Hillenbrand 1995), so an "ee" is never judged against an "ah". Start here: the vowels are what the resonance score is made of, in readings too.'],
-    sibilants: ['Hold "sss" or "shh", then work on their brightness.', 'The first two hold one hiss and score where its energy sits. The glide, the two ladders and the word pairs train moving the hiss brighter or darker on purpose.'],
-    words: ['Say a short word a few times. Its hiss and its vowel are each scored.', 'A bridge from held sounds to speech: the hiss and the vowel straight after it, the way they meet in real words.'],
-    resonance: ['Move your resonance on purpose, and hold it while other things change.', 'These train the size of the whole tract rather than one sound: big dog and little dog, dark and bright on one note; chains that hold resonance while the vowels change; the dark-to-bright slide; and whispering, which takes pitch out of the picture altogether.'],
-    control: ['Move one part at a time and see which reading follows it.', 'Jaw, tongue, lips and larynx each move a different formant. These build trust that the meter tracks what you do, and show you where each knob is. Pitch on its own should leave resonance alone.'],
-    breath: ['Airflow: from breathy to clear to pressed. The gauge here is breathiness.', 'A light, clear tone carries resonance best. Most are free practice with the breathiness gauge; the dog panting is a warm-up for feeling the larynx move.'],
-    twisters: ['Tongue twisters: keep your resonance while the mouth is busy, slow, then steady, then fast.', 'Clear, quick articulation tends to drag resonance back to habit: the tongue and lips are busy, so the space behind them slips. Each take reads your pace (syllables a second), the resonance score of the twister\'s main vowels and, for the hissy ones, how bright the s and sh are. Start slow and only speed up once the resonance holds. Levels: 1 warm-up, 2 classic, 3 hard.'],
-    expression: ['Melody and feeling: intonation patterns, and one sound said many ways.', 'Pitch patterns are checked on each phrase around your own middle pitch, so they work at any voice pitch. The embodied game is not scored.'],
-  };
   const ALL_DRILLS = [...DRILLS.vowels, ...DRILLS.sibilants, ...DRILLS.words];
+  // group key -> its exercises in order (DRILLS stays keyed by kind of exercise)
+  const PRACTICE = Object.fromEntries(GROUPS.map(g => [g.key, g.sections.flatMap(s => s.items)]));
+  const TABS = GROUPS.map(g => g.key);
+  const GROUP = Object.fromEntries(GROUPS.map(g => [g.key, g]));
   const NEED = { vowel: 50, sib: 24, wordVowel: 24, wordSib: 10, breathIn: 180, isoBase: 40, isoIn: 90, whIn: 120 }; // frames at ~60 per second
 
   // ---------------- state ----------------
   const state = {
     goal: 'fem',
-    tab: 'vowels',
+    tab: 'sounds',
     drill: null,       // {def, vowelFr:[], sibFr:[], offTarget:0, result}
     lastScores: {},    // drill id -> score this session
     running: null,     // 'mic' | 'file' | 'demo'
@@ -1238,21 +1269,56 @@
   function renderDrillGrid() {
     const grid = $('drill-grid');
     grid.innerHTML = '';
-    for (const def of DRILLS[state.tab]) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'drill'; b.id = 'drill-' + def.id;
-      b.setAttribute('aria-pressed', String(!!(state.drill && state.drill.def.id === def.id)));
-      const hist = practiceFor(def.id), last = hist.length ? hist.at(-1).score : state.lastScores[def.id];
-      b.innerHTML = `<span class="cue"></span><span class="sub"></span><span class="last"></span>`;
-      b.querySelector('.cue').textContent = def.cue;
-      b.querySelector('.sub').textContent = def.sub;
-      b.querySelector('.last').textContent = last != null ? 'last ' + (def.type === 'prosody' ? last.toFixed(1) + ' st' : Math.round(last)) : ' ';
-      b.addEventListener('click', () => selectDrill(def));
-      grid.appendChild(b);
+    for (const sec of GROUP[state.tab].sections) {
+      const h = document.createElement('h4');
+      h.className = 'drill-sec'; h.textContent = sec.label;
+      grid.appendChild(h);
+      for (const def of sec.items) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'drill'; b.id = 'drill-' + def.id;
+        b.setAttribute('aria-pressed', String(!!(state.drill && state.drill.def.id === def.id)));
+        const hist = practiceFor(def.id), last = hist.length ? hist.at(-1).score : state.lastScores[def.id];
+        b.innerHTML = `<span class="cue"></span><span class="sub"></span><span class="last"></span>`;
+        b.querySelector('.cue').textContent = def.cue;
+        b.querySelector('.sub').textContent = def.sub;
+        b.querySelector('.last').textContent = last != null ? 'last ' + (def.type === 'prosody' ? last.toFixed(1) + ' st' : Math.round(last)) : ' ';
+        b.addEventListener('click', () => selectDrill(def));
+        grid.appendChild(b);
+      }
     }
-    for (const t of TABS) $('tab-' + t).setAttribute('aria-selected', String(state.tab === t));
-    const note = $('tab-note'), tn = TAB_NOTES[state.tab];
-    if (note && tn && note.dataset.tab !== state.tab) { note.dataset.tab = state.tab; note.textContent = tn[0]; note.append(infoBadge('About this tab', tn[1])); }
+    for (const t of TABS) { const b = $('tab-' + t); if (b) { b.setAttribute('aria-selected', String(state.tab === t)); b.tabIndex = state.tab === t ? 0 : -1; } }
+    renderGroupCard();
+  }
+  // the six groups as cards along the top: number, name and what it's for
+  function renderGroupTabs() {
+    const box = $('pgroups'); if (!box) return;
+    box.innerHTML = '';
+    GROUPS.forEach((g, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'tab-' + g.key; b.className = 'pgroup';
+      b.setAttribute('aria-controls', 'drill-grid');
+      b.innerHTML = '<span class="pg-n"></span><span class="pg-name"></span><span class="pg-blurb"></span>';
+      b.querySelector('.pg-n').textContent = i + 1;
+      b.querySelector('.pg-name').textContent = g.label;
+      b.querySelector('.pg-blurb').textContent = g.blurb;
+      b.addEventListener('click', () => { state.tab = g.key; renderDrillGrid(); });
+      b.addEventListener('keydown', (e) => {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+        e.preventDefault(); const k = TABS[(TABS.indexOf(state.tab) + d + TABS.length) % TABS.length];
+        state.tab = k; renderDrillGrid(); $('tab-' + k).focus();
+      });
+      box.appendChild(b);
+    });
+  }
+  // the open group's overview: what it covers, what is scored, and the sections inside it
+  function renderGroupCard() {
+    const card = $('pg-card'), g = GROUP[state.tab];
+    if (!card || !g || card.dataset.tab === g.key) return;
+    card.dataset.tab = g.key;
+    card.innerHTML = '<p class="pg-title"></p><p class="pg-covers"></p><p class="pg-scored small"><b>Scored:</b> <span></span></p>';
+    card.querySelector('.pg-title').textContent = `${g.label}: ${g.blurb.toLowerCase()}`;
+    card.querySelector('.pg-covers').textContent = g.covers;
+    card.querySelector('.pg-scored span').textContent = g.scored;
   }
   function selectDrill(def, fromPlan) {
     if (!fromPlan && state.plan && state.plan.status === 'active' && planStep() && planStep().def.id !== def.id) {
@@ -1615,8 +1681,8 @@
     fo: FO_HELP,
     breath: 'How much air comes through with the tone, from 0 (firm, pressed) to 100 (mostly air). The dashed box is the zone the Breath exercises use for your goal. A rough guide: it notices a lot of air but can miss mild airiness.',
     spread: 'How far your pitch moves from low to high (10th to 90th percentile), in semitones. There is no target: a wider spread usually sounds livelier, and feminine speech tends to move more, but melody is a style, not a size. The Prosody exercises practise rises and falls.',
-    s: 'Where the hiss of /s/ has its energy, on the same 0-100 scale as the resonance score: higher reads brighter. It uses the resonance goal band, a rough choice, as there is no published data for hiss bands. Practice > Sibilants has exercises for it.',
-    sh: 'Where the hiss of /ʃ/ ("sh") has its energy, on the same 0-100 scale as the resonance score: higher reads brighter. It uses the resonance goal band, a rough choice, as there is no published data for hiss bands. Practice > Sibilants has exercises for it.',
+    s: 'Where the hiss of /s/ has its energy, on the same 0-100 scale as the resonance score: higher reads brighter. It uses the resonance goal band, a rough choice, as there is no published data for hiss bands. Practice > Sounds has exercises for it.',
+    sh: 'Where the hiss of /ʃ/ ("sh") has its energy, on the same 0-100 scale as the resonance score: higher reads brighter. It uses the resonance goal band, a rough choice, as there is no published data for hiss bands. Practice > Sounds has exercises for it.',
     none: 'Larynx height shows only as a hint, when F2 and F3 move together (the note under Resonance). Vocal weight (how heavy or light the folds vibrate), twang, loudness and rhythm need measures the app doesn\'t have yet, so they are left out rather than guessed.',
   };
   const DIM_RB = new Set(['res', 's', 'sh']); // rows on the resonance scale: the rainbow marker when on target
@@ -2693,7 +2759,7 @@
   }
 
   // ---------------- sibilant brightness exercises ----------------
-  // From data/sibex.json, under Practice > Sibilants after the sustained hisses. All read the hiss's spectral centre
+  // From data/sibex.json, under Practice: the glide and ladders in Sounds, pairs in Linking, phrases in Speech. All read the hiss's spectral centre
   // (frames carry cog) and score it on the resonance scale and bands, like the sustained drills: a glide between /s/
   // and /ʃ/ (its /ʃ/ ends scored), a ladder (one held hiss per rung, darkest to brightest, or back for a masculine
   // goal) and pairs (every hiss sorted into /s/ or /ʃ/). The checks are D.glideCheck, D.ladderCheck, D.pairsCheck.
@@ -3541,7 +3607,7 @@
     const pl = state.plan, s = planStep();
     if (!s) return finishPlan();
     pl.status = 'active';
-    state.tab = s.def.type === 'vowel' ? 'vowels' : s.def.type === 'sib' ? 'sibilants' : 'words';
+    state.tab = s.def.type === 'word' ? 'linking' : 'sounds';
     selectDrill(s.def, true);
     renderPlan();
     $('plan').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -4605,7 +4671,7 @@
     setMode('readings');
     startSpots(t.id, t.title, texts, [{ a, b, r: st.r, p: st.p, why }], 0, last ? wordObjs(last.byWord) : null);
   }
-  function drillById(id) { for (const [tab, list] of Object.entries(DRILLS)) { const d = list.find(x => x.id === id); if (d) return Object.assign(d, { tab }); } return null; }
+  function drillById(id) { for (const [tab, list] of Object.entries(PRACTICE)) { const d = list.find(x => x.id === id); if (d) return Object.assign(d, { tab }); } return null; }
   function openDrill(def) {
     const t = drillById(def.id); if (t) state.tab = t.tab;
     setMode('practice');
@@ -7969,7 +8035,7 @@
     $('btn-reset').addEventListener('click', () => { session = newSession(); resetSessionViews(); });
     if ($('sess-more')) $('sess-more').open = moreOpen();
     $('sess-vmap').addEventListener('click', (e) => { const g = e.target.closest('[data-vm]'); const def = g && DRILLS.vowels.find(d => d.vowel === g.dataset.vm); if (def) openDrill(def); });
-    for (const t of TABS) $('tab-' + t).addEventListener('click', () => { state.tab = t; renderDrillGrid(); });
+    renderGroupTabs();
     initSpecHelp(); initTractHelp(); initInfoBadges(); initBuildLine();
     { const h = $('info-fo-live'); if (h) h.textContent = FO_HELP; }
     document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-fo]'); if (b) setFoFocus(b.dataset.fo); });
