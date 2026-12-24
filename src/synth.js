@@ -50,7 +50,7 @@
     return normalize(x, opts.level || 0.12, fs, STYLE === 'natural' ? 0.035 : 0.02);
   }
 
-  // A hiss whose centre moves: peak(t) gives it in Hz at t seconds (the /s/-/ʃ/ glide in Practice > Sibilants).
+  // A hiss whose centre moves: peak(t) gives it in Hz at t seconds (the /s/-/ʃ/ glide in Practice > Sounds).
   function sibilantGlide(fs, dur, peak, opts = {}) {
     const n = Math.round(fs * dur), x = new Float32Array(n), rand = rng(opts.seed || 13), bw = new Float32Array(n);
     for (let i = 0; i < n; i++) x[i] = rand() * 2 - 1;

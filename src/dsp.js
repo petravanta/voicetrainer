@@ -957,7 +957,7 @@
     return { legs, span: vals.length ? hi - lo : 0, dir, extAt, since: extAt < 0 ? 0 : vals.length - 1 - extAt };
   }
 
-  // ---------- sibilant exercises (Practice > Sibilants) ----------
+  // ---------- sibilant exercises (Practice > Sounds) ----------
   // A hiss centred above SIB_SPLIT reads as /s/, below as /ʃ/, the same split the analyzer labels frames with.
   const SIB_SPLIT = 5200;
   // Hisses in a run of frames: fricative frames close together (gaps up to `gap` frames) make one burst, and a
@@ -1052,7 +1052,7 @@
     return takes;
   }
 
-  // ---------- resonance exercises (Practice > Resonance, data/reso.json) ----------
+  // ---------- resonance exercises (Practice > Explore and Linking, data/reso.json) ----------
   // What a resonance exercise keeps of one analyzer frame, or null. Only steady voiced frames count (a drill's
   // held vowel, or the looser steadiness of running speech, so a word chain's short vowels count too).
   //   dog: the exercise's vowel however dark or bright it is said: any plausible reading of it gives {res, f0}
@@ -1112,7 +1112,7 @@
       score: got.length === keys.length ? median(r) : NaN, lo: r.length ? Math.min(...r) : NaN, hi: r.length ? Math.max(...r) : NaN };
   }
 
-  // ---------- tongue twisters (Practice > Twisters, data/twisters.json) ----------
+  // ---------- tongue twisters (Practice > Speech, data/twisters.json) ----------
   // A twister is said `reps` times in a row at a chosen pace; a take reads how fast it went, whether the resonance
   // held on its vowels (matched as a chain's are, see resoFrame) and, for hissy ones, where the hisses sit.
   // Pace is syllables a second over the take, from the first sound to the last (pauses inside count, as they do

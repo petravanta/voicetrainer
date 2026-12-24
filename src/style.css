@@ -190,18 +190,31 @@ button:focus-visible, .btn:focus-visible, label.btn:focus-within { outline: 2px 
 .tabs > button { flex: none; }
 .tabs button { border: 0; background: none; color: var(--muted); font-weight: 600; padding: 8px 12px 9px; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
-.ptabs { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 6px; border-bottom: 0; overflow: visible; }
-.ptab-group { display: inline-flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line); max-width: 100%; }
-.ptab-group > button { flex: none; }
-.ptab-label { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0 6px 12px 0; opacity: 0.8; }
+/* Practice groups: six cards in climbing order (GROUPS in app.js); a phone scrolls them sideways */
+.pgroups { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
+.pgroup { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-content: start; text-align: left; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 9px 12px 10px; cursor: pointer; font: inherit; min-width: 0; }
+.pgroup:hover { border-color: var(--accent); }
+.pgroup[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pg-n { grid-row: span 2; font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); padding-top: 3px; }
+.pgroup[aria-selected="true"] .pg-n { color: var(--accent); }
+.pg-name { font-family: var(--font-display); font-weight: 600; font-size: 1.02rem; line-height: 1.2; }
+.pg-blurb { font-size: 0.78rem; color: var(--muted); line-height: 1.25; }
+.pg-card { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; margin-bottom: 4px; }
+.pg-title { margin: 0 0 3px; font-family: var(--font-display); font-weight: 600; font-size: 1.02rem; }
+.pg-covers { margin: 0 0 4px; max-width: 75ch; }
+.pg-scored { margin: 0; color: var(--muted); max-width: 75ch; }
+.pg-scored b { color: var(--ink); font-weight: 600; }
+.drill-sec { grid-column: 1 / -1; margin: 6px 0 -2px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.drill-sec:first-child { margin-top: 0; }
 .drill-pick { display: grid; gap: 8px; min-width: 0; }
-.tab-note { margin: 0; }
+@media (max-width: 860px) {
+  .pgroups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 520px) {
-  /* five Skills tabs are wider than a phone: the row scrolls sideways on its own instead of the page */
-  .ptab-group { width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .ptab-group::-webkit-scrollbar { display: none; }
-  .ptab-group > button { padding: 8px 6px 9px; }
-  .ptab-label { min-width: 3.4em; padding-right: 4px; }
+  .pgroups { display: flex; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding: 0 4px 2px; scroll-snap-type: x proximity; }
+  .pgroups::-webkit-scrollbar { display: none; }
+  .pgroup { flex: 0 0 8.6rem; scroll-snap-align: start; padding: 7px 10px 8px; }
+  .pg-covers { font-size: 0.92rem; }
 }
 /* the sound picker sits on top and the drill gets the full width under it */
 .practice-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -212,7 +225,8 @@ button:focus-visible, .btn:focus-visible, label.btn:focus-within { outline: 2px 
 @media (min-width: 861px) {
   /* Practice uses more of a wide screen than the other modes */
   body[data-mode="practice"] .wrap { max-width: 1440px; }
-  .drill-grid { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
+  /* auto-fill, not auto-fit: a short section keeps tiles the same width as a long one instead of squeezing names */
+  .drill-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px; }
   .drill-grid .drill { padding: 6px 10px; gap: 0; }
   .drill-grid .drill .cue { font-size: 1rem; margin-bottom: 1px; }
   .drill-grid .drill .sub, .drill-grid .drill .last { font-size: 0.74rem; }
